@@ -6,6 +6,8 @@
     <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>Codex Profiles</string>
+    <key>CFBundleIconFile</key>
+    <string>Profiles</string>
     <key>CFBundleExecutable</key>
     <string>CodexProfiles</string>
     <key>CFBundleIdentifier</key>

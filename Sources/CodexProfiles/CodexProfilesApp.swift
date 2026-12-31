@@ -4,6 +4,7 @@ import SwiftUI
 
 @main
 struct CodexProfilesApp: App {
+    @NSApplicationDelegateAdaptor(DockMenu.self) private var dockMenu
     private let updates: SPUStandardUpdaterController?
 
     init() {
@@ -71,12 +72,7 @@ private struct AccountPicker: View {
         .frame(width: 386)
         .containerBackground(.ultraThinMaterial, for: .window)
         .disabled(opening)
-        .onAppear {
-            if FileManager.default.fileExists(atPath: store.application.path) {
-                NSApplication.shared.applicationIconImage = chatGPTIcon
-            }
-            refreshAccounts()
-        }
+        .onAppear { refreshAccounts() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAccounts()
         }
@@ -98,7 +94,7 @@ private struct AccountPicker: View {
         Button {
             Task { await openAccount(account.profile) }
         } label: {
-            PickerRow(title: account.label, symbol: "arrow.up.right") {
+            PickerRow(title: account.label, icon: account.dockIcon) {
                 Avatar(identity: account.identity)
             }
         }
@@ -111,7 +107,7 @@ private struct AccountPicker: View {
         Button {
             Task { await addAccount() }
         } label: {
-            PickerRow(title: "Add account", symbol: nil) {
+            PickerRow(title: "Add account", icon: nil) {
                 Image(systemName: "plus")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color.accentColor)
@@ -126,9 +122,7 @@ private struct AccountPicker: View {
 
     private func refreshAccounts() {
         do {
-            accounts = try store.profiles()
-                .map { AccountRowModel(profile: $0, identity: $0.identity) }
-                .filter { $0.identity != .signedOut }
+            accounts = try store.accountRows()
         } catch {
             show(error)
         }
@@ -150,12 +144,7 @@ private struct AccountPicker: View {
             refreshAccounts()
         }
         do {
-            let launch = try store.prepareLaunch(for: profile)
-            let configuration = NSWorkspace.OpenConfiguration()
-            configuration.createsNewApplicationInstance = true
-            configuration.arguments = launch.arguments
-            configuration.environment = launch.environment
-            _ = try await NSWorkspace.shared.openApplication(at: launch.application, configuration: configuration)
+            try await store.open(profile)
         } catch {
             show(error)
         }
@@ -170,14 +159,67 @@ private struct AccountPicker: View {
 private struct AccountRowModel: Identifiable {
     let profile: Profile
     let identity: AccountIdentity
+    let dockIcon: NSImage
 
     var id: Profile.ID { profile.id }
     var label: String { identity.label }
 }
 
+@MainActor
+private extension ProfileStore {
+    func accountRows() throws -> [AccountRowModel] {
+        try profiles().compactMap { profile in
+            let identity = profile.identity
+            guard identity != .signedOut else { return nil }
+            let style = DockStyle.read(in: profile.core)
+            let resource = application.appending(path: "Contents/Resources/\(style.imageName)")
+            let icon = NSImage(contentsOf: resource) ?? NSWorkspace.shared.icon(forFile: application.path)
+            icon.size = NSSize(width: 20, height: 20)
+            return AccountRowModel(profile: profile, identity: identity, dockIcon: icon)
+        }
+    }
+
+    func open(_ profile: Profile) async throws {
+        let launch = try prepareLaunch(for: profile)
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.arguments = launch.arguments
+        configuration.environment = launch.environment
+        _ = try await NSWorkspace.shared.openApplication(at: launch.application, configuration: configuration)
+    }
+}
+
+@MainActor
+private final class DockMenu: NSObject, NSApplicationDelegate {
+    private let store = ProfileStore()
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        guard let accounts = try? store.accountRows(), !accounts.isEmpty else { return nil }
+        let menu = NSMenu()
+        for account in accounts {
+            let item = menu.addItem(withTitle: account.label, action: #selector(openAccount), keyEquivalent: "")
+            item.target = self
+            item.image = account.dockIcon
+            item.representedObject = account.profile
+        }
+        return menu
+    }
+
+    @objc private func openAccount(_ sender: NSMenuItem) {
+        guard let profile = sender.representedObject as? Profile else { return }
+        Task {
+            do {
+                try await store.open(profile)
+            } catch {
+                NSApp.presentError(error)
+            }
+        }
+    }
+}
+
 private struct PickerRow<Leading: View>: View {
     let title: String
-    let symbol: String?
+    let icon: NSImage?
     @ViewBuilder var leading: Leading
 
     var body: some View {
@@ -188,11 +230,8 @@ private struct PickerRow<Leading: View>: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 5)
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+            if let icon {
+                Image(nsImage: icon).accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 10)

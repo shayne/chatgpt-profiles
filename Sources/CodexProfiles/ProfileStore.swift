@@ -106,6 +106,13 @@ struct ProfileStore {
         }
         try createPrivateDirectory(profile.core)
         try createPrivateDirectory(profile.desktop)
+        // Desktop owns its preferences while running. Only seed a missing preference.
+        if (try? files.destinationOfSymbolicLink(atPath: profile.desktop.appending(path: "SingletonLock").path)) == nil {
+            let profiles = try profiles()
+            if let index = profiles.firstIndex(of: profile) {
+                DockStyle.seed(in: profile.core, index: index)
+            }
+        }
         for name in [
             "sessions", "archived_sessions", "attachments", "thread-writer-locks",
             "session_index.jsonl", "session_index.jsonl.lock",
