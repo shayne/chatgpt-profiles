@@ -1,0 +1,95 @@
+name: Distribute
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --disable-automatic-resolution
+      - run: scripts/build-app
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: macos-26
+    concurrency:
+      group: publish-main
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check main and assign a unique build
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) != "$GITHUB_SHA" ]]; then
+            echo "A newer push has superseded this build."
+            exit 0
+          fi
+          echo "current=true" >> "$GITHUB_OUTPUT"
+          echo "BUILD=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_ENV"
+          echo "VERSION=0.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+          command -v gtar || brew install gnu-tar
+          swift build -c release --disable-automatic-resolution
+      - name: Sign, notarize, staple and verify Sparkle update
+        if: steps.version.outputs.current == 'true'
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          CERTIFICATE_NAME: ${{ secrets.CERTIFICATE_NAME }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          NOTARIZATION_APPLE_ID: ${{ secrets.NOTARIZATION_APPLE_ID }}
+          NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
+          NOTARIZATION_PASS: ${{ secrets.NOTARIZATION_PASS }}
+          SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
+          SPARKLE_KEY_PUB: ${{ secrets.SPARKLE_KEY_PUB }}
+        run: scripts/distribute
+      - name: Publish signed app
+        if: steps.version.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" dist/CodexProfiles.zip --target "$GITHUB_SHA" \
+            --title "Codex Profiles $VERSION" --latest \
+            --notes "Signed and notarized for Apple silicon on macOS 15 or later. Build $BUILD from $GITHUB_SHA."
+          curl --retry 5 --retry-all-errors -fsSL \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/CodexProfiles.zip" \
+            -o "$RUNNER_TEMP/download.zip"
+          cmp dist/CodexProfiles.zip "$RUNNER_TEMP/download.zip"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.version.outputs.current == 'true'
+        with:
+          path: site
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
+        if: steps.version.outputs.current == 'true'
+      - name: Verify live appcast
+        if: steps.version.outputs.current == 'true'
+        run: |
+          for attempt in {1..20}; do
+            if curl -fsSL "https://shayne.github.io/codex-profiles/appcast.xml?build=$BUILD" -o "$RUNNER_TEMP/feed.xml" &&
+                cmp -s site/appcast.xml "$RUNNER_TEMP/feed.xml"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

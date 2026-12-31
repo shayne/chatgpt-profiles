@@ -1,8 +1,21 @@
 import AppKit
+import Sparkle
 import SwiftUI
 
 @main
 struct CodexProfilesApp: App {
+    private let updates: SPUStandardUpdaterController?
+
+    init() {
+        if Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil {
+            updates = SPUStandardUpdaterController(
+                startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil
+            )
+        } else {
+            updates = nil
+        }
+    }
+
     var body: some Scene {
         Window("Codex Profiles", id: "accounts") {
             AccountPicker()
@@ -10,6 +23,13 @@ struct CodexProfilesApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                if let updates {
+                    Button("Check for Updates…") { updates.checkForUpdates(nil) }
+                }
+            }
+        }
     }
 }
 

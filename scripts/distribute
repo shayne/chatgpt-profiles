@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+: "${RUNNER_TEMP:?}" "${BUILD_CERTIFICATE_BASE64:?}" "${P12_PASSWORD:?}" "${CERTIFICATE_NAME:?}"
+: "${NOTARIZATION_APPLE_ID:?}" "${NOTARIZATION_PASS:?}" "${NOTARIZATION_TEAM_ID:?}"
+: "${SPARKLE_KEY:?}" "${SPARKLE_KEY_PUB:?}" "${BUILD:?}" "${VERSION:?}"
+
+scratch=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXX")
+export KEYCHAIN_PATH="$scratch/signing.keychain-db"
+cleanup() {
+    security delete-keychain "$KEYCHAIN_PATH" || true
+    rm -rf "$scratch"
+}
+trap cleanup EXIT
+password=$(openssl rand -hex 32)
+security create-keychain -p "$password" "$KEYCHAIN_PATH"
+security unlock-keychain -p "$password" "$KEYCHAIN_PATH"
+security list-keychains -d user -s "$KEYCHAIN_PATH" "$HOME/Library/Keychains/login.keychain-db"
+printf '%s' "$BUILD_CERTIFICATE_BASE64" | base64 -D > "$scratch/developer.p12"
+security import "$scratch/developer.p12" -P "$P12_PASSWORD" -k "$KEYCHAIN_PATH" -T /usr/bin/codesign
+security set-key-partition-list -S apple-tool:,apple: -k "$password" "$KEYCHAIN_PATH" >/dev/null
+xcrun notarytool store-credentials profiles --keychain "$KEYCHAIN_PATH" \
+    --apple-id "$NOTARIZATION_APPLE_ID" --team-id "$NOTARIZATION_TEAM_ID" --password "$NOTARIZATION_PASS"
+unset BUILD_CERTIFICATE_BASE64 P12_PASSWORD NOTARIZATION_APPLE_ID NOTARIZATION_PASS NOTARIZATION_TEAM_ID
+private_key=$SPARKLE_KEY
+unset SPARKLE_KEY
+
+scripts/build-app
+app=".build/Codex Profiles.app"
+ditto -c -k --keepParent "$app" "$scratch/submit.zip"
+xcrun notarytool submit "$scratch/submit.zip" --keychain "$KEYCHAIN_PATH" \
+    --keychain-profile profiles --wait --output-format json > "$scratch/result.json"
+if [[ $(plutil -extract status raw "$scratch/result.json") != Accepted ]]; then
+    cat "$scratch/result.json" >&2
+    exit 1
+fi
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
+spctl --assess --type execute --verbose "$app"
+
+mkdir -p dist site
+ditto -c -k --keepParent "$app" dist/CodexProfiles.zip
+prefix="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/"
+printf '%s\n' "$private_key" | .build/artifacts/sparkle/Sparkle/bin/generate_appcast \
+    --ed-key-file - --download-url-prefix "$prefix" -o site/appcast.xml dist
+swift scripts/verify-update.swift site/appcast.xml dist/CodexProfiles.zip "$app/Contents/Info.plist" "$prefix"
+cp App/index.html site/

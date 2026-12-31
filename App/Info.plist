@@ -24,5 +24,11 @@
     <string>15.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>SUFeedURL</key>
+    <string>https://shayne.github.io/codex-profiles/appcast.xml</string>
+    <key>SUUpdateCheckInterval</key>
+    <integer>3600</integer>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
 </dict>
 </plist>
