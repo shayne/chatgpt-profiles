@@ -7,6 +7,7 @@ struct Profile: Identifiable, Equatable {
 
     var id: URL { core }
     var identity: AccountIdentity { AccountIdentity.read(from: core.appending(path: "auth.json")) }
+
 }
 
 struct Launch: Equatable {
@@ -106,13 +107,6 @@ struct ProfileStore {
         }
         try createPrivateDirectory(profile.core)
         try createPrivateDirectory(profile.desktop)
-        // Desktop owns its preferences while running. Only seed a missing preference.
-        if (try? files.destinationOfSymbolicLink(atPath: profile.desktop.appending(path: "SingletonLock").path)) == nil {
-            let profiles = try profiles()
-            if let index = profiles.firstIndex(of: profile) {
-                DockStyle.seed(in: profile.core, index: index)
-            }
-        }
         for name in [
             "sessions", "archived_sessions", "attachments", "thread-writer-locks",
             "session_index.jsonl", "session_index.jsonl.lock",
@@ -121,12 +115,17 @@ struct ProfileStore {
         }
         let config = profile.core.appending(path: "config.toml")
         if !files.fileExists(atPath: config.path) {
+            let index = try profiles().firstIndex(of: profile) ?? 1
+            let style = DockStyle.forProfile(at: index)
             try Data("""
             cli_auth_credentials_store = "file"
             log_dir = "log"
             thread_unload_delay_secs = 1
 
-            """.utf8).write(to: config, options: .atomic)
+            [desktop]
+            dock-icon-preference = "\(style.rawValue)"
+
+            """.utf8).write(to: config, options: .withoutOverwriting)
         }
     }
 
