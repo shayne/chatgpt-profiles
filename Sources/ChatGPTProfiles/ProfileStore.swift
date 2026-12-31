@@ -89,8 +89,9 @@ struct ProfileStore {
         if !profile.isDefault {
             try prepareSharedProfile(profile)
             environment["CODEX_SQLITE_HOME"] = sharedHome.path
+            // Scope the credential shim to local CLI launches. Forcing every
+            // transport to use the CLI duplicates the remote-control server.
             environment["CODEX_CLI_PATH"] = try prepareBackend().path
-            environment["CODEX_APP_SERVER_FORCE_CLI"] = "1"
             environment["CODEX_ELECTRON_PRIMARY_RUNTIME_UPDATE_MODE"] = "manual"
         }
         return Launch(

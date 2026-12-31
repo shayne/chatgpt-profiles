@@ -14,6 +14,12 @@ macOS reports the same app URL for each ChatGPT tile. The launcher initially mat
 
 During motion, the launcher uses the Dock’s Accessibility frames to estimate where each badge should appear at the next display refresh. The app switcher exposes a separate list without process IDs. ChatGPT Profiles matches it to the front-to-back application order using private Launch Services functions. It skips ambiguous matches. While the switcher is visible, the launcher uses private window server functions to place its badges in a temporary layer above it. A macOS update can change these interfaces.
 
+## Remote connections
+
+Open each account you want to reach and enable **Settings → Connections → Control this Mac → Allow connections** in its ChatGPT window. Keep those desktop instances running. On the remote device, use the matching account and select this Mac. You can close the profile picker.
+
+Each profile keeps its own sign-in and installation identity. ChatGPT manages remote registration per account. Sharing local threads also makes that history available to the accounts you allow to connect. Use separate threads for simultaneous work.
+
 ## Updates
 
 Each push to `main` runs tests, signs and notarizes the app, publishes a versioned [GitHub release](https://github.com/shayne/chatgpt-profiles/releases), and deploys the [Sparkle feed](https://shayne.github.io/chatgpt-profiles/appcast.xml) to GitHub Pages. Published builds check hourly while running. Choose **ChatGPT Profiles → Check for Updates…** for an immediate check.

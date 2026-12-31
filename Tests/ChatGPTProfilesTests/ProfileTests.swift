@@ -20,16 +20,26 @@ import Testing
 
     #expect(try store.profileForSignIn() == first)
     try Data(#"{"auth_mode":"apikey"}"#.utf8).write(to: first.core.appending(path: "auth.json"))
-    let second = try store.profileForSignIn()
-    let secondLaunch = try store.prepareLaunch(for: second)
-    #expect(first != second)
-    #expect(secondLaunch.environment["CODEX_SQLITE_HOME"] == launch.environment["CODEX_SQLITE_HOME"])
-    #expect(secondLaunch.environment["CODEX_HOME"] != launch.environment["CODEX_HOME"])
-    #expect(secondLaunch.environment["CODEX_ELECTRON_USER_DATA_PATH"] != launch.environment["CODEX_ELECTRON_USER_DATA_PATH"])
-    try Data(#"{"auth_mode":"apikey"}"#.utf8).write(to: second.core.appending(path: "auth.json"))
-    let third = try store.profileForSignIn()
-    _ = try store.prepareLaunch(for: third)
-    #expect(Set(try store.profiles().map(\.id)) == [store.defaultProfile.id, first.id, second.id, third.id])
+    var managed = [first]
+    for _ in 0..<3 {
+        let next = try store.profileForSignIn()
+        _ = try store.prepareLaunch(for: next)
+        try Data(#"{"auth_mode":"apikey"}"#.utf8).write(to: next.core.appending(path: "auth.json"))
+        managed.append(next)
+    }
+    let reopened = try store.profiles()
+    #expect(reopened.count == managed.count + 1)
+    #expect(Set(reopened.map(\.id)) == Set(([store.defaultProfile] + managed).map(\.id)))
+    let launches = try reopened.map { try store.prepareLaunch(for: $0) }
+    for key in ["CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH"] {
+        #expect(Set(launches.compactMap { $0.environment[key] }).count == reopened.count)
+    }
+    for item in launches {
+        // Forcing the durable host onto stdio starts a second local server
+        // competing for the same account's remote enrollment.
+        #expect(item.environment["CODEX_APP_SERVER_FORCE_CLI"] == nil)
+        #expect((item.environment["CODEX_SQLITE_HOME"] ?? item.environment["CODEX_HOME"]) == shared.path)
+    }
 
     let process = Process()
     process.executableURL = URL(filePath: try #require(launch.environment["CODEX_CLI_PATH"]))
