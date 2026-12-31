@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="204" viewBox="0 0 864 204" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">How two profiles share local Codex threads</title>
+  <desc id="desc">Each profile keeps a separate login and settings. The Codex database, sessions, and locks are shared.</desc>
+  <style>
+    text { font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill:#555a68 }
+    .title { font-weight:600; font-size:18px; fill:#181a23 }
+    .initial { font-size:18px; font-weight:600; fill:white; text-anchor:middle }
+    .panel { stroke:#d8dce5; fill:#f8f9fc }
+    .line { stroke:#9299ad; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round }
+    @media (prefers-color-scheme: dark) {
+      .panel { stroke:#373e4c; fill:#181d27 }
+      .title { fill:#f3f4f9 }
+      text { fill:#bfc6d7 }
+    }
+  </style>
+  <path class="line" d="M339 52H394Q410 52 410 68V136Q410 152 394 152H339M410 102H484m-7-7 7 7-7 7"/>
+  <rect class="panel" x="1" y="11" width="338" height="81" rx="16"/>
+  <circle fill="#6556ee" cx="42" cy="52" r="20"/>
+  <text class="initial" x="42" y="58">M</text>
+  <text class="title" x="80" y="46">maya@example.com</text>
+  <text x="80" y="70">Default sign-in and settings</text>
+  <rect class="panel" x="1" y="112" width="338" height="81" rx="16"/>
+  <circle fill="#008c9e" cx="42" cy="152" r="20"/>
+  <text class="initial" x="42" y="158">S</text>
+  <text class="title" x="80" y="146">studio@example.com</text>
+  <text x="80" y="170">Separate sign-in and settings</text>
+  <rect class="panel" x="498" y="34" width="365" height="136" rx="18"/>
+  <g stroke="#7086e8" stroke-width="2" transform="translate(521 83)">
+    <ellipse cx="18" cy="6" rx="17" ry="6"/>
+    <path d="M1 6V31C1 39 35 39 35 31V6M1 18C1 26 35 26 35 18"/>
+  </g>
+  <text class="title" x="578" y="81">Shared in ~/.codex</text>
+  <text x="578" y="108">Database, sessions, archives,</text>
+  <text x="578" y="131">attachments and writer locks</text>
+</svg>

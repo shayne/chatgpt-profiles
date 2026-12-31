@@ -1,24 +1,194 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ChatGPT Profiles for Mac</title>
-<style>
-  :root { color-scheme: light dark; font: 17px/1.5 system-ui; }
-  body { min-height: 94vh; display: grid; place-items: center; margin: 0; }
-  main { max-width: 26rem; padding: 2rem; text-align: center; }
-  h1 { font-size: 2.3rem; letter-spacing: -.05em; margin: 0; }
-  a { color: inherit; }
-  .download { display: inline-block; padding: .65rem 1.2rem; margin: .6rem 0; border-radius: 2rem;
-    color: Canvas; background: CanvasText; text-decoration: none; font-weight: 600; }
-  footer { font-size: .82rem; opacity: .78; margin-top: 1rem; }
-</style>
-<main>
-  <h1>ChatGPT Profiles</h1>
-  <p>Open multiple ChatGPT accounts side by side on your Mac. Share local Codex threads across accounts.</p>
-  <a class="download" href="https://github.com/shayne/chatgpt-profiles/releases/latest/download/ChatGPTProfiles.zip">Download for Mac</a>
-  <footer>Apple silicon · macOS 15 or later · Requires ChatGPT Desktop
-    <p><a href="https://github.com/shayne/chatgpt-profiles">Source and setup</a></p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChatGPT Profiles for Mac</title>
+  <meta name="description" content="Run multiple ChatGPT accounts at once on your Mac. Each account gets its own window, with the same local Codex threads in every window.">
+  <link rel="canonical" href="https://shayne.github.io/chatgpt-profiles/">
+  <link rel="icon" href="media/profiles.png">
+  <meta property="og:title" content="ChatGPT Profiles for Mac">
+  <meta property="og:description" content="Keep multiple ChatGPT accounts open and share local Codex threads between them.">
+  <meta property="og:image" content="https://shayne.github.io/chatgpt-profiles/media/share.jpg">
+  <meta property="og:image:alt" content="Two accounts in the picker and matching badges in the Mac Dock">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root {
+      font: 17px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      color: #18191d;
+      background: #fff;
+      --muted: #61636e;
+      --rule: #e5e6eb;
+    }
+    * { box-sizing: border-box }
+    body { margin: 0 auto; padding: 0 5vw; max-width: 1380px }
+    a { color: inherit; text-underline-offset: 3px }
+    :focus-visible { outline: 3px solid #3265f9; outline-offset: 4px }
+    header, footer { display: flex; justify-content: space-between; align-items: center }
+    header { padding: 24px 0 }
+    .brand, .github, .download, button { display: inline-flex; align-items: center; text-decoration: none }
+    .brand { font-size: 19px; font-weight: 650; letter-spacing: -.025em; gap: 9px }
+    .brand img { margin-left: -4px; filter: drop-shadow(0 1px 2px #14173330) }
+    .github { gap: 6px; font-size: 15px; font-weight: 520 }
+    .github:hover, footer a:hover { color: #3051c4 }
+    .intro { text-align: center; margin: clamp(24px, 5vh, 66px) auto 0 }
+    h1 { margin: 0; font-size: clamp(36px, 4.55vw, 68px); font-weight: 650; letter-spacing: -.035em; line-height: 1.05; text-wrap: balance }
+    .intro p { margin: 17px auto 25px; font-size: clamp(18px, 1.55vw, 22px); color: #525560; letter-spacing: -.012em; text-wrap: balance; line-height: 1.38 }
+    .download { padding: 13px 22px; gap: 9px; border-radius: 99px; color: #fff; background: #17181c;
+      font-weight: 550; letter-spacing: -.012em; line-height: 1.35; box-shadow: 0 2px 3px #12182d12 }
+    .download svg { margin-top: -3px }
+    .download:hover { background: #33353c }
+    .intro small { display: block; color: var(--muted); font-size: 13px; margin-top: 10px; text-wrap: balance }
+    figure {
+      position: relative; isolation: isolate; max-width: 918px; margin: clamp(28px,4.3vh,56px) auto 0;
+      border-radius: 26px; overflow: hidden; background: #c4d4ff; scroll-margin: 24px;
+      box-shadow: 0 16px 44px -18px #21327342, 0 2px 4px #1c225911;
+    }
+    figure::after { content:""; position: absolute; inset: 0; border: 1px solid #27356214; border-radius: inherit; pointer-events: none }
+    video { display: block; width: 100%; height: auto; aspect-ratio: 864/448; object-fit: cover }
+    button {
+      position: absolute; border: 0; border-radius: 30px; left: 2.3%; bottom: 4.4%; z-index: 1; cursor: pointer;
+      font: inherit; font-size: 14px; line-height: 1; font-weight: 550; gap: 9px; color: white;
+      background: #0d153db5; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+      box-shadow: inset 0 0 0 1px #ffffff40; padding: 0 16px; height: 40px;
+    }
+    button:hover { background: #0d153de6 }
+    button:focus-visible { outline-color: white }
+    button[hidden], [data-playing] .play, figure:not([data-playing]) .pause { display: none }
+    button svg { width: 13px; height: 13px; fill: currentColor }
+    button span:last-child { font-variant-numeric: tabular-nums; color: #e0e4fc; font-weight: 400 }
+    .fullscreen { left: auto; right: 2.3%; width: 40px; padding: 0; justify-content: center }
+    .fullscreen svg { width: 17px; height: 17px }
+    .help { max-width: 680px; margin: clamp(56px,7vw,90px) auto clamp(70px,9vw,120px) }
+    details { border-bottom: 1px solid var(--rule) }
+    summary { cursor: pointer; padding: 20px 0; font-size: 19px; font-weight: 550; letter-spacing: -.014em; list-style: none; display: flex; gap: 16px; align-items: center; justify-content: space-between }
+    summary::-webkit-details-marker { display: none }
+    summary::after { content: "+" / ""; color: var(--muted); font: 400 23px/1 system-ui }
+    details[open] summary::after { content: "−" / "" }
+    details p { margin: -2px 30px 21px 0; color: #515460; letter-spacing: -.012em }
+    footer { border-top: 1px solid var(--rule); padding: 24px 0 34px; gap: 15px; color: var(--muted); font-size: 14px; flex-wrap: wrap }
+    footer a { white-space: nowrap }
+    @media (min-width: 741px) and (max-height: 850px) {
+      header { padding: 14px 0 }
+      .intro { margin-top: 22px }
+      .intro p { margin: 12px auto 20px }
+      figure { margin-top: 26px; max-width: clamp(715px, 105vh, 875px) }
+    }
+    @media (max-width: 740px) {
+      header { padding: 17px 0 }
+      .brand { font-size: 17px; gap: 6px }
+      .brand img { width: 36px; height: 36px }
+      .intro { margin-top: 32px }
+      h1 { max-width: 18ch; font-size: clamp(28px,8.3vw,52px) }
+      .intro small { font-size: 12px }
+      .intro p { max-width: 26em; font-size: 17px; margin: 16px auto 22px }
+      figure { border-radius: 18px; margin-inline: -1.5vw }
+      video { aspect-ratio: 1.55 }
+      button, .fullscreen { width: 38px; height: 38px; padding: 0; justify-content: center; bottom: 3.5% }
+      button span { display: none }
+      summary { font-size: 17px; padding-block: 17px }
+      details p { font-size: 16px; margin-right: 6px }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img width="42" height="42" src="media/profiles.png" alt="">ChatGPT Profiles</div>
+    <a class="github" href="https://github.com/shayne/chatgpt-profiles">GitHub
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4m-7 0h7v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h1>Your ChatGPT accounts, side by side.</h1>
+      <p>Each account opens in its own window. Your local Codex threads appear in all of them.</p>
+      <a class="download" href="https://github.com/shayne/chatgpt-profiles/releases/latest/download/ChatGPTProfiles.zip">
+        <svg width="19" height="22" viewBox="0 0 20 23" fill="currentColor" aria-hidden="true"><path d="M14.9.5c.12 1.33-.47 2.76-1.32 3.7-.86.99-2.2 1.72-3.51 1.62-.17-1.28.52-2.73 1.34-3.64C12.32 1.18 13.8.48 14.9.5ZM18.9 16.61c-.47 1.14-.71 1.65-1.3 2.57-.89 1.36-2.14 3.18-3.68 3.19-1.37.02-1.74-.9-3.6-.89-1.87.01-2.28.91-3.64.9-1.54-.02-2.74-1.66-3.62-3.04C.62 15.6.36 11.17 1.87 8.8c1.05-1.67 2.72-2.65 4.3-2.65 1.6 0 2.6.92 3.93.92 1.29 0 2.08-.92 3.92-.92 1.4 0 2.9.78 3.96 2.12-3.48 1.93-2.92 6.86.92 8.34Z"/></svg>
+        Download for Mac
+      </a>
+      <small>Apple silicon · macOS 15+ · Requires ChatGPT for Mac</small>
+    </div>
+
+    <figure id="demo" aria-label="14-second animated demo with example accounts">
+      <video width="1728" height="896" controls playsinline muted preload="none" poster="media/picker.webp" src="media/demo.mp4" aria-label="Choose a second account. Two ChatGPT windows show the same local threads. Initials on the Dock and Command-Tab icons identify each account."></video>
+      <button hidden class="toggle" type="button" aria-label="Play demo">
+        <svg class="play" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2a1 1 0 0 1 1.5-1l11 6a1.1 1.1 0 0 1 0 2l-11 6A1 1 0 0 1 2 14Z"/></svg>
+        <svg class="pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1h4v14H2zm8 0h4v14h-4z"/></svg>
+        <span>Play demo</span><span>0:14</span>
+      </button>
+      <button hidden class="fullscreen" type="button" aria-label="Play full screen">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 2H2v6m10-6h6v6M2 12v6h6m4 0h6v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </figure>
+
+    <section class="help" aria-label="Getting started">
+      <details>
+        <summary>How do I add an account?</summary>
+        <p>Unzip the app and drag it into Applications alongside ChatGPT. Open Codex in ChatGPT once, then launch ChatGPT Profiles. Click <strong>Add account</strong> and sign in with your next account.</p>
+      </details>
+      <details>
+        <summary>Which chats are shared?</summary>
+        <p>Every profile can open the local Codex threads and attachments on this Mac. Only add accounts you trust with that history. Cloud chats and jobs stay with the account that created them.</p>
+        <p>You can work on different threads at the same time. To continue a thread in another account, leave it in the first window before opening it in the other.</p>
+      </details>
+      <details>
+        <summary>How can I tell the accounts apart?</summary>
+        <p>Turn on <strong>Profile Badges</strong> to see a photo or initial on each ChatGPT icon in the Dock and ⌘Tab. Hover over a Dock icon to see the email address. The app asks for Accessibility access to locate the icons.</p>
+        <p>You can close the picker and keep the badges. Reopen it from Spotlight, or press ⌘Q in the picker to quit.</p>
+      </details>
+      <details>
+        <summary>Can I connect from another device?</summary>
+        <p>In ChatGPT, go to <strong>Settings → Connections → Control this Mac</strong> and turn on <strong>Allow connections</strong>. Do this for each account you want to reach and keep it running. On your other device, use the same account and select your Mac.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <span>An independent project by <a href="https://github.com/shayne">Shayne</a>. Unaffiliated with OpenAI.</span>
+    <a href="https://github.com/shayne/chatgpt-profiles/issues">Report an issue</a>
   </footer>
-</main>
+  <script>
+    const demo = document.querySelector('#demo')
+    const video = demo.querySelector('video')
+    const toggle = demo.querySelector('.toggle')
+    const expand = demo.querySelector('.fullscreen')
+    const [label, time] = toggle.querySelectorAll('span')
+
+    function render() {
+      const playing = !video.paused && !video.ended
+      demo.toggleAttribute('data-playing', playing)
+      label.textContent = playing ? 'Pause' : video.ended ? 'Replay' : video.currentTime ? 'Resume' : 'Play demo'
+      toggle.setAttribute('aria-label', playing ? 'Pause demo' : video.currentTime ? label.textContent + ' demo' : 'Play demo')
+      const remaining = Math.ceil(video.duration - video.currentTime)
+      time.textContent = '0:' + String(remaining || 14).padStart(2, '0')
+    }
+    function play() {
+      video.play().catch(error => {
+        if (error.name === 'AbortError') return
+        toggle.hidden = expand.hidden = true
+        video.controls = true
+      })
+    }
+    function playback() {
+      if (video.paused) play()
+      else video.pause()
+    }
+    video.controls = false
+    video.style.cursor = 'pointer'
+    toggle.hidden = false
+    toggle.addEventListener('click', playback)
+    video.addEventListener('click', () => { if (!video.controls) playback() })
+    for (const event of ['play', 'pause', 'ended', 'timeupdate']) video.addEventListener(event, render)
+    if ((document.fullscreenEnabled && video.requestFullscreen) || video.webkitEnterFullscreen) {
+      expand.hidden = false
+      expand.addEventListener('click', () => {
+        play()
+        if (document.fullscreenEnabled && video.requestFullscreen) video.requestFullscreen().catch(() => { expand.hidden = true })
+        else video.webkitEnterFullscreen()
+      })
+      document.addEventListener('fullscreenchange', () => { video.controls = !!document.fullscreenElement })
+    }
+  </script>
+</body>
 </html>

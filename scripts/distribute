@@ -46,3 +46,5 @@ printf '%s\n' "$private_key" | .build/artifacts/sparkle/Sparkle/bin/generate_app
     --ed-key-file - --download-url-prefix "$prefix" -o site/appcast.xml dist
 swift scripts/verify-update.swift site/appcast.xml dist/ChatGPTProfiles.zip "$app/Contents/Info.plist" "$prefix"
 cp App/index.html site/
+mkdir -p site/media
+cp App/media/{demo.mp4,picker.webp,profiles.png,share.jpg} site/media/
