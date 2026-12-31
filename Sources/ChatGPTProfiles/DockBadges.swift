@@ -22,6 +22,7 @@ final class DockBadges: NSObject {
     private var switcherItems: [pid_t: AXUIElement] = [:]
     private var switcherList: AXUIElement?
     private var switcherCount = 0
+    private let switcherSpace = SwitcherSpace()
     private var dockApplication: AXUIElement?
 
     func start() {
@@ -101,7 +102,8 @@ final class DockBadges: NSObject {
                 badge.hideDock()
                 continue
             }
-            badge.place(on: frame, screen: screen.frame,
+            let projected = badge.motion.position(frame, at: now, target: link.targetTimestamp)
+            badge.place(on: projected, screen: screen.frame,
                         hovered: switcherList == nil && frame.contains(mouse) && NSEvent.pressedMouseButtons == 0)
         }
     }
@@ -128,12 +130,14 @@ final class DockBadges: NSObject {
             guard let frame = Self.frame(of: button) else { clearSwitcher(); return }
             badges[pid]?.showSwitcher(on: frame)
         }
+        switcherSpace?.present(switcherItems.keys.compactMap { badges[$0]?.switcher })
     }
 
     private func clearSwitcher() {
         switcherList = nil
         switcherItems.removeAll()
         badges.values.forEach { $0.hideSwitcher() }
+        switcherSpace?.dismiss()
     }
 
     private func refreshAccounts() {
@@ -218,10 +222,11 @@ final class DockBadges: NSObject {
 
 @MainActor
 private final class Badge {
+    var motion = DockMotion()
     let account: AccountRowModel
     let launched: Date
     private let image = OverlayPanel()
-    private let switcher = OverlayPanel()
+    let switcher = OverlayPanel()
     private var switcherSize: CGFloat = 0
     private let tooltip = OverlayPanel()
     private let caption: DockCaption
@@ -231,6 +236,7 @@ private final class Badge {
         self.account = account
         self.launched = launched
         caption = DockCaption(email: account.label)
+        switcher.collectionBehavior = [.stationary, .ignoresCycle, .fullScreenAuxiliary]
         tooltip.contentView = caption
     }
 
@@ -279,8 +285,30 @@ private final class Badge {
     }
 
     func hideDock() {
+        motion = DockMotion()
         image.orderOutIfVisible()
         tooltip.orderOutIfVisible()
+    }
+}
+
+/// AX reports the current Dock position. The panel is composited on the next
+/// refresh. Lead by at most one sample along the Dock's hide/reveal axis.
+struct DockMotion {
+    private var previous: (frame: CGRect, time: CFTimeInterval)?
+
+    mutating func position(_ tile: CGRect, at time: CFTimeInterval, target: CFTimeInterval) -> CGRect {
+        defer { previous = (tile, time) }
+        guard let previous else { return tile }
+        let elapsed = time - previous.time
+        guard elapsed > 0, elapsed < 0.04, target > time,
+              abs(tile.width - previous.frame.width) < 0.1,
+              abs(tile.height - previous.frame.height) < 0.1 else { return tile }
+        let side = tile.width > tile.height
+        let delta = side ? tile.midX - previous.frame.midX : tile.midY - previous.frame.midY
+        let lateral = side ? tile.midY - previous.frame.midY : tile.midX - previous.frame.midX
+        guard abs(lateral) < 0.1, abs(delta) > 0.25, abs(delta) < elapsed * 1_500 else { return tile }
+        let lead = max(-10, min(10, delta * min(1, (target - time) / elapsed)))
+        return tile.offsetBy(dx: side ? lead : 0, dy: side ? 0 : lead)
     }
 }
 

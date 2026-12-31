@@ -2,6 +2,21 @@ import Foundation
 import Testing
 @testable import ChatGPTProfiles
 
+@Test func autoHideTracksTheNextRefreshAndStopsWithoutDrift() {
+    var motion = DockMotion()
+    let tile = CGRect(x: 200, y: -40, width: 68, height: 84)
+    let moving = tile.offsetBy(dx: 0, dy: 5)
+    #expect(motion.position(tile, at: 0, target: 0.01) == tile)
+    #expect(motion.position(moving, at: 0.01, target: 0.02) == moving.offsetBy(dx: 0, dy: 5))
+    #expect(motion.position(moving, at: 0.02, target: 0.03) == moving)
+    let reordered = moving.offsetBy(dx: 68, dy: -5)
+    #expect(motion.position(reordered, at: 0.03, target: 0.04) == reordered)
+    let side = CGRect(x: -25, y: 200, width: 84, height: 68)
+    #expect(motion.position(side, at: 0.5, target: 0.51) == side)
+    let hiding = side.offsetBy(dx: -4, dy: 0)
+    #expect(abs(motion.position(hiding, at: 0.51, target: 0.52).minX + 33) < 0.01)
+}
+
 @Test func switcherBadgesFollowRecencyAndSkipAmbiguousMappings() {
     let accounts: Set<pid_t> = [101, 202, 303]
     let order: [pid_t?] = [303, 909, 101, 202]

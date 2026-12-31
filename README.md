@@ -12,7 +12,7 @@ Close the picker with the red button or **⌘W** to keep badges running without 
 
 macOS reports the same app URL for each ChatGPT tile. The launcher initially matches tiles in launch order and tracks them as you rearrange them. If you already rearranged the tiles before starting the launcher, check the account email in ChatGPT. Quit and reopen the affected profiles one at a time to restore the mapping.
 
-The badges follow the Dock’s Accessibility frames on display refreshes during movement. The app switcher exposes a separate list without process IDs. ChatGPT Profiles matches it to the front-to-back application order using private Launch Services functions. It skips ambiguous matches. A macOS update can change these interfaces.
+During motion, the launcher uses the Dock’s Accessibility frames to estimate where each badge should appear at the next display refresh. The app switcher exposes a separate list without process IDs. ChatGPT Profiles matches it to the front-to-back application order using private Launch Services functions. It skips ambiguous matches. While the switcher is visible, the launcher uses private window server functions to place its badges in a temporary layer above it. A macOS update can change these interfaces.
 
 ## Updates
 
