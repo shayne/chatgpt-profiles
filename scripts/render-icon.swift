@@ -17,12 +17,11 @@ func render(points: Int, scale: Int) throws {
     let factor = CGFloat(pixels) / 1024
     context.cgContext.scaleBy(x: factor, y: factor)
 
-    // Fit the white tile to the macOS 824 pt grid, trimming transparent bleed.
+    // Fit the full square artwork to the macOS icon grid at every scale.
     let tile = NSRect(x: 100, y: 100, width: 824, height: 824)
     NSBezierPath(roundedRect: tile, xRadius: 195, yRadius: 195).addClip()
     context.imageInterpolation = .high
-    artwork.draw(in: tile, from: NSRect(x: 60, y: 55, width: 1112, height: 1112),
-                 operation: .copy, fraction: 1)
+    artwork.draw(in: tile, from: .zero, operation: .copy, fraction: 1)
     NSGraphicsContext.restoreGraphicsState()
 
     let suffix = scale == 2 ? "@2x" : ""
