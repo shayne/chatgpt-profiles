@@ -18,33 +18,34 @@ func render(points: Int, scale: Int) throws {
 
     let tile = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824),
                             xRadius: 195, yRadius: 195)
-    NSGradient(starting: NSColor(srgbRed: 0.31, green: 0.49, blue: 1, alpha: 1),
-               ending: NSColor(srgbRed: 0.25, green: 0.09, blue: 0.69, alpha: 1))!
+    NSGradient(starting: .white, ending: NSColor(srgbRed: 0.88, green: 0.9, blue: 1, alpha: 1))!
         .draw(in: tile, angle: -65)
-    let back = NSBezierPath(roundedRect: NSRect(x: 253, y: 359, width: 438, height: 380),
-                            xRadius: 88, yRadius: 88)
-    NSColor(srgbRed: 0.47, green: 0.92, blue: 1, alpha: 1).setFill()
-    back.fill()
-    let front = NSBezierPath(roundedRect: NSRect(x: 352, y: 265, width: 438, height: 380),
-                             xRadius: 88, yRadius: 88)
-    let shadow = NSShadow()
-    shadow.shadowOffset = NSSize(width: 0, height: -12)
-    shadow.shadowBlurRadius = 28
-    shadow.shadowColor = NSColor.black.withAlphaComponent(0.25)
-    NSGraphicsContext.saveGraphicsState()
-    shadow.set()
-    NSColor.white.setFill()
-    front.fill()
-    NSGraphicsContext.restoreGraphicsState()
-    NSColor(srgbRed: 0.26, green: 0.22, blue: 0.81, alpha: 1).setFill()
-    NSBezierPath(ovalIn: NSRect(x: 503, y: 450, width: 136, height: 136)).fill()
-    let shoulders = NSBezierPath()
-    shoulders.move(to: NSPoint(x: 448, y: 349))
-    shoulders.curve(to: NSPoint(x: 694, y: 349),
-                    controlPoint1: NSPoint(x: 448, y: 456), controlPoint2: NSPoint(x: 694, y: 456))
-    shoulders.curve(to: NSPoint(x: 448, y: 349),
-                    controlPoint1: NSPoint(x: 694, y: 316), controlPoint2: NSPoint(x: 448, y: 316))
-    shoulders.fill()
+
+    func blossom(at center: CGPoint, color: NSColor) {
+        let drawing = context.cgContext
+        drawing.saveGState()
+        drawing.translateBy(x: center.x, y: center.y)
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: NSRect(x: -206, y: -206, width: 412, height: 412)).fill()
+        let petal = NSBezierPath()
+        petal.move(to: CGPoint(x: -70, y: -40))
+        petal.line(to: CGPoint(x: -70, y: 158))
+        petal.curve(to: CGPoint(x: 84, y: 196),
+                    controlPoint1: CGPoint(x: -70, y: 242), controlPoint2: CGPoint(x: 43, y: 269))
+        petal.line(to: CGPoint(x: 108, y: 154))
+        petal.lineCapStyle = .round
+        for pass in 0..<2 {
+            petal.lineWidth = pass == 0 ? 78 : 43
+            (pass == 0 ? NSColor.white : color).setStroke()
+            for _ in 0..<6 {
+                petal.stroke()
+                drawing.rotate(by: .pi / 3)
+            }
+        }
+        drawing.restoreGState()
+    }
+    blossom(at: CGPoint(x: 390, y: 620), color: NSColor(srgbRed: 0.16, green: 0.64, blue: 0.96, alpha: 1))
+    blossom(at: CGPoint(x: 634, y: 404), color: NSColor(srgbRed: 0.24, green: 0.18, blue: 0.72, alpha: 1))
     NSGraphicsContext.restoreGraphicsState()
 
     let suffix = scale == 2 ? "@2x" : ""

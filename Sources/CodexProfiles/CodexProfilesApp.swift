@@ -26,6 +26,7 @@ struct CodexProfilesApp: App {
         .defaultPosition(.center)
         .commands {
             CommandGroup(after: .appInfo) {
+                Button("Dock Profile Badges…") { dockMenu.configureBadges() }
                 if let updates {
                     Button("Check for Updates…") { updates.checkForUpdates(nil) }
                 }
@@ -94,8 +95,8 @@ private struct AccountPicker: View {
         Button {
             Task { await openAccount(account.profile) }
         } label: {
-            PickerRow(title: account.label, icon: account.dockIcon) {
-                Avatar(identity: account.identity)
+            PickerRow(title: account.label, opensAccount: true) {
+                Avatar(account: account)
             }
         }
         .buttonStyle(PickerButtonStyle())
@@ -107,7 +108,7 @@ private struct AccountPicker: View {
         Button {
             Task { await addAccount() }
         } label: {
-            PickerRow(title: "Add account", icon: nil) {
+            PickerRow(title: "Add account", opensAccount: false) {
                 Image(systemName: "plus")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color.accentColor)
@@ -156,26 +157,26 @@ private struct AccountPicker: View {
     }
 }
 
-private struct AccountRowModel: Identifiable {
+struct AccountRowModel: Identifiable, Equatable {
     let profile: Profile
     let identity: AccountIdentity
-    let dockIcon: NSImage
+    let index: Int
+    var color: Color {
+        let palette: [Color] = [.indigo, .teal, .pink, .blue, .purple, .orange]
+        return palette[index % palette.count]
+    }
 
     var id: Profile.ID { profile.id }
     var label: String { identity.label }
 }
 
 @MainActor
-private extension ProfileStore {
+extension ProfileStore {
     func accountRows() throws -> [AccountRowModel] {
-        try profiles().compactMap { profile in
+        try profiles().enumerated().compactMap { index, profile in
             let identity = profile.identity
             guard identity != .signedOut else { return nil }
-            let style = DockStyle.read(in: profile.core)
-            let resource = application.appending(path: "Contents/Resources/\(style.imageName)")
-            let icon = NSImage(contentsOf: resource) ?? NSWorkspace.shared.icon(forFile: application.path)
-            icon.size = NSSize(width: 20, height: 20)
-            return AccountRowModel(profile: profile, identity: identity, dockIcon: icon)
+            return AccountRowModel(profile: profile, identity: identity, index: index)
         }
     }
 
@@ -192,6 +193,19 @@ private extension ProfileStore {
 @MainActor
 private final class DockMenu: NSObject, NSApplicationDelegate {
     private let store = ProfileStore()
+    private let badges = DockBadges()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        badges.start()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func configureBadges() {
+        badges.configure()
+    }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         guard let accounts = try? store.accountRows(), !accounts.isEmpty else { return nil }
@@ -199,7 +213,9 @@ private final class DockMenu: NSObject, NSApplicationDelegate {
         for account in accounts {
             let item = menu.addItem(withTitle: account.label, action: #selector(openAccount), keyEquivalent: "")
             item.target = self
-            item.image = account.dockIcon
+            let renderer = ImageRenderer(content: Avatar(account: account, size: 20))
+            renderer.scale = 2
+            item.image = renderer.nsImage
             item.representedObject = account.profile
         }
         return menu
@@ -219,7 +235,7 @@ private final class DockMenu: NSObject, NSApplicationDelegate {
 
 private struct PickerRow<Leading: View>: View {
     let title: String
-    let icon: NSImage?
+    let opensAccount: Bool
     @ViewBuilder var leading: Leading
 
     var body: some View {
@@ -230,8 +246,11 @@ private struct PickerRow<Leading: View>: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 5)
-            if let icon {
-                Image(nsImage: icon).accessibilityHidden(true)
+            if opensAccount {
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 10)
@@ -263,30 +282,32 @@ private struct PickerButtonStyle: ButtonStyle {
     }
 }
 
-private struct Avatar: View {
-    let identity: AccountIdentity
+struct Avatar: View {
+    let account: AccountRowModel
+    var size: CGFloat = 32
 
     var body: some View {
-        AsyncImage(url: identity.picture) { phase in
+        AsyncImage(url: account.identity.picture) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             } else {
                 fallback
             }
         }
-        .frame(width: 32, height: 32)
+        .frame(width: size, height: size)
         .clipShape(.circle)
     }
 
     private var fallback: some View {
         ZStack {
-            Circle().fill(.secondary.opacity(0.14))
-            if let initial = identity.initial {
-                Text(initial).font(.system(size: 13, weight: .semibold))
+            Circle().fill(account.color.gradient)
+            if let initial = account.identity.initial {
+                Text(initial).font(.system(size: size * 0.53, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
             } else {
                 Image(systemName: "person.fill")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white)
             }
         }
     }

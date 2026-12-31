@@ -8,6 +8,13 @@ struct Profile: Identifiable, Equatable {
     var id: URL { core }
     var identity: AccountIdentity { AccountIdentity.read(from: core.appending(path: "auth.json")) }
 
+    var desktopPID: pid_t? {
+        let lock = desktop.appending(path: "SingletonLock")
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: lock.path),
+              let suffix = target.split(separator: "-").last,
+              let pid = pid_t(suffix), pid > 0 else { return nil }
+        return pid
+    }
 }
 
 struct Launch: Equatable {
@@ -115,15 +122,10 @@ struct ProfileStore {
         }
         let config = profile.core.appending(path: "config.toml")
         if !files.fileExists(atPath: config.path) {
-            let index = try profiles().firstIndex(of: profile) ?? 1
-            let style = DockStyle.forProfile(at: index)
             try Data("""
             cli_auth_credentials_store = "file"
             log_dir = "log"
             thread_unload_delay_secs = 1
-
-            [desktop]
-            dock-icon-preference = "\(style.rawValue)"
 
             """.utf8).write(to: config, options: .withoutOverwriting)
         }

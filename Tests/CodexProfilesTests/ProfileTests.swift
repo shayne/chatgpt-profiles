@@ -8,7 +8,6 @@ import Testing
     let store = fixture.store
     let first = try store.profileForSignIn()
     let launch = try store.prepareLaunch(for: first)
-    #expect(DockStyle.read(in: first.core) == .codex)
     let shared = fixture.root.appending(path: ".codex")
     #expect(launch.environment["CODEX_HOME"] == first.core.path)
     #expect(launch.environment["CODEX_ELECTRON_USER_DATA_PATH"] == first.desktop.path)
@@ -23,7 +22,6 @@ import Testing
     try Data(#"{"auth_mode":"apikey"}"#.utf8).write(to: first.core.appending(path: "auth.json"))
     let second = try store.profileForSignIn()
     let secondLaunch = try store.prepareLaunch(for: second)
-    #expect(DockStyle.read(in: second.core) == .space)
     #expect(first != second)
     #expect(secondLaunch.environment["CODEX_SQLITE_HOME"] == launch.environment["CODEX_SQLITE_HOME"])
     #expect(secondLaunch.environment["CODEX_HOME"] != launch.environment["CODEX_HOME"])

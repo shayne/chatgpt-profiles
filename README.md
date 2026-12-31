@@ -6,7 +6,9 @@ A small macOS launcher for opening ChatGPT Desktop under multiple accounts with 
 
 Open an account by clicking its email or photo. **Add account** opens a separate ChatGPT window for sign-in. After signing in, return to the launcher to see the account’s email and photo. The account list scrolls and the Add account row stays visible as you add profiles.
 
-Right-click the Codex Profiles Dock icon to switch accounts by email. The launcher assigns ChatGPT’s built-in Codex and Space icons to the first two additional profiles. The three icon styles repeat for further accounts. ChatGPT controls the hover title of its own Dock tiles.
+Right-click the Codex Profiles Dock icon to switch accounts by email. For profile photos or initials on the ChatGPT tiles, choose **Codex Profiles → Dock Profile Badges…** and grant Accessibility access. Keep Codex Profiles running. The launcher reads tile positions from the Dock and draws click-through badges and an email label on hover.
+
+macOS reports the same app URL for each ChatGPT tile. The launcher initially matches tiles in launch order and tracks them as you rearrange them. If you already rearranged the tiles before starting the launcher, check the account email in ChatGPT. Quit and reopen the affected profiles one at a time to restore the mapping.
 
 ## Updates
 
