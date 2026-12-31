@@ -44,7 +44,7 @@ private struct AccountPicker: View {
 
     var body: some View {
         VStack(spacing: 15) {
-            Image(nsImage: chatGPTIcon)
+            Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 58, height: 58)
@@ -82,13 +82,6 @@ private struct AccountPicker: View {
         } message: {
             Text(errorMessage)
         }
-    }
-
-    private var chatGPTIcon: NSImage {
-        if FileManager.default.fileExists(atPath: store.application.path) {
-            return NSWorkspace.shared.icon(forFile: store.application.path)
-        }
-        return NSImage(systemSymbolName: "person.2.crop.square.stack", accessibilityDescription: nil) ?? NSImage()
     }
 
     private func accountRow(_ account: AccountRowModel) -> some View {

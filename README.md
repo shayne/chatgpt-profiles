@@ -33,6 +33,6 @@ Codex allows one writer per thread. To continue a thread in another account, lea
 
 This launcher uses local storage and launch behavior from ChatGPT Desktop 26.1218.102019. A desktop update may change those details. Use it with accounts that are allowed to share the same thread content.
 
-Account labels come from the local sign-in’s email and photo. The launcher hands authentication to ChatGPT Desktop and loads the photo directly from its HTTPS image URL. The ChatGPT icons in the picker come from your installed copy of ChatGPT Desktop.
+Account labels come from the local sign-in’s email and photo. The launcher hands authentication to ChatGPT Desktop and loads the photo directly from its HTTPS image URL.
 
 Codex Profiles is an independent project. The MIT license covers the launcher source.
