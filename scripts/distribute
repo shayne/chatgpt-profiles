@@ -27,7 +27,7 @@ private_key=$SPARKLE_KEY
 unset SPARKLE_KEY
 
 scripts/build-app
-app=".build/Codex Profiles.app"
+app=".build/ChatGPT Profiles.app"
 ditto -c -k --keepParent "$app" "$scratch/submit.zip"
 xcrun notarytool submit "$scratch/submit.zip" --keychain "$KEYCHAIN_PATH" \
     --keychain-profile profiles --wait --output-format json > "$scratch/result.json"
@@ -40,9 +40,9 @@ xcrun stapler validate "$app"
 spctl --assess --type execute --verbose "$app"
 
 mkdir -p dist site
-ditto -c -k --keepParent "$app" dist/CodexProfiles.zip
+ditto -c -k --keepParent "$app" dist/ChatGPTProfiles.zip
 prefix="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/"
 printf '%s\n' "$private_key" | .build/artifacts/sparkle/Sparkle/bin/generate_appcast \
     --ed-key-file - --download-url-prefix "$prefix" -o site/appcast.xml dist
-swift scripts/verify-update.swift site/appcast.xml dist/CodexProfiles.zip "$app/Contents/Info.plist" "$prefix"
+swift scripts/verify-update.swift site/appcast.xml dist/ChatGPTProfiles.zip "$app/Contents/Info.plist" "$prefix"
 cp App/index.html site/

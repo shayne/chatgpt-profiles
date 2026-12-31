@@ -68,13 +68,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" dist/CodexProfiles.zip --target "$GITHUB_SHA" \
-            --title "Codex Profiles $VERSION" --latest \
+          # Keep existing direct download links working after the rename.
+          cp dist/ChatGPTProfiles.zip dist/CodexProfiles.zip
+          gh release create "v$VERSION" dist/ChatGPTProfiles.zip dist/CodexProfiles.zip --target "$GITHUB_SHA" \
+            --title "ChatGPT Profiles $VERSION" --latest \
             --notes "Signed and notarized for Apple silicon on macOS 15 or later. Build $BUILD from $GITHUB_SHA."
           curl --retry 5 --retry-all-errors -fsSL \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/CodexProfiles.zip" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/ChatGPTProfiles.zip" \
             -o "$RUNNER_TEMP/download.zip"
-          cmp dist/CodexProfiles.zip "$RUNNER_TEMP/download.zip"
+          cmp dist/ChatGPTProfiles.zip "$RUNNER_TEMP/download.zip"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: steps.version.outputs.current == 'true'
         with:

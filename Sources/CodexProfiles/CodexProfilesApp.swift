@@ -3,7 +3,7 @@ import Sparkle
 import SwiftUI
 
 @main
-struct CodexProfilesApp: App {
+struct ChatGPTProfilesApp: App {
     @NSApplicationDelegateAdaptor(DockMenu.self) private var dockMenu
     private let updates: SPUStandardUpdaterController?
 
@@ -18,7 +18,7 @@ struct CodexProfilesApp: App {
     }
 
     var body: some Scene {
-        Window("Codex Profiles", id: "accounts") {
+        Window("ChatGPT Profiles", id: "accounts") {
             AccountPicker()
         }
         .windowStyle(.hiddenTitleBar)

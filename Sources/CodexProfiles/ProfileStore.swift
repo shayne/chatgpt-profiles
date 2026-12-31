@@ -40,6 +40,7 @@ struct ProfileStore {
     private var support: URL {
         home.appending(path: "Library/Application Support", directoryHint: .isDirectory)
     }
+    // Existing profiles and running desktop instances depend on this original path.
     private var launcherHome: URL { support.appending(path: "Codex Profiles", directoryHint: .isDirectory) }
     private var profilesHome: URL { launcherHome.appending(path: "Profiles", directoryHint: .isDirectory) }
     private var hasSharedDatabase: Bool {

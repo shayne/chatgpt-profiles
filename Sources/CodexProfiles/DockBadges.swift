@@ -156,23 +156,14 @@ private final class Badge {
     let launched: Date
     private let image = OverlayPanel()
     private let tooltip = OverlayPanel()
-    private let tooltipSize: CGSize
+    private let caption: DockCaption
     private var size: CGFloat = 0
 
     init(account: AccountRowModel, launched: Date) {
         self.account = account
         self.launched = launched
-        let label = NSTextField(labelWithString: account.label)
-        label.font = .systemFont(ofSize: 13, weight: .medium)
-        label.textColor = .white
-        label.sizeToFit()
-        label.frame.origin = CGPoint(x: 10, y: 6)
-        tooltipSize = CGSize(width: ceil(label.frame.width) + 20, height: ceil(label.frame.height) + 12)
-        tooltip.setContentSize(tooltipSize)
-        tooltip.contentView?.wantsLayer = true
-        tooltip.contentView?.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.88).cgColor
-        tooltip.contentView?.layer?.cornerRadius = 9
-        tooltip.contentView?.addSubview(label)
+        caption = DockCaption(email: account.label)
+        tooltip.contentView = caption
     }
 
     func place(on tile: CGRect, screen: CGRect, hovered: Bool) {
@@ -192,10 +183,9 @@ private final class Badge {
             tooltip.orderOutIfVisible()
             return
         }
-        var frame = CGRect(origin: .zero, size: tooltipSize)
-        frame.origin.x = min(max(screen.minX + 6, tile.midX - frame.width / 2), screen.maxX - frame.width - 6)
-        frame.origin.y = min(screen.maxY - frame.height - 8, tile.maxY + 36)
-        tooltip.show(at: frame)
+        let layout = DockCaptionLayout(tile: tile, screen: screen, textWidth: caption.textWidth)
+        caption.placement = layout
+        tooltip.show(at: layout.frame)
     }
 
     func hide() {

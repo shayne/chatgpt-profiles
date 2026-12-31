@@ -5,17 +5,17 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Codex Profiles</string>
+    <string>ChatGPT Profiles</string>
     <key>CFBundleIconFile</key>
     <string>Profiles</string>
     <key>CFBundleExecutable</key>
-    <string>CodexProfiles</string>
+    <string>ChatGPTProfiles</string>
     <key>CFBundleIdentifier</key>
     <string>com.shayne.codex-profiles</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Codex Profiles</string>
+    <string>ChatGPT Profiles</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
