@@ -2,6 +2,16 @@ import Foundation
 import Testing
 @testable import ChatGPTProfiles
 
+@Test func switcherBadgesFollowRecencyAndSkipAmbiguousMappings() {
+    let accounts: Set<pid_t> = [101, 202, 303]
+    let order: [pid_t?] = [303, 909, 101, 202]
+    let match = SwitcherOrder.match(order: order, count: 4, indices: [0, 2, 3], accounts: accounts)
+    #expect(match == [303: 0, 101: 2, 202: 3])
+    #expect(SwitcherOrder.match(order: order, count: 4, indices: [0, 1, 3], accounts: accounts).isEmpty)
+    #expect(SwitcherOrder.match(order: order, count: 5, indices: [0, 2, 3], accounts: accounts).isEmpty)
+    #expect(SwitcherOrder.match(order: [], count: 4, indices: [0, 2, 3], accounts: accounts).isEmpty)
+}
+
 @Test func hoveringOverFractionalDockPositionsKeepsThePanelSizeStable() {
     let size = CGSize(width: 199, height: 28)
     var frame = CGRect(origin: .zero, size: size)

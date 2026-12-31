@@ -4,80 +4,143 @@ import SwiftUI
 
 /// Click-through windows live above the Dock. The signed ChatGPT app owns its tiles.
 @MainActor
-final class DockBadges {
+final class DockBadges: NSObject {
     private let store = ProfileStore()
     private var badges: [pid_t: Badge] = [:]
     private var dockList: AXUIElement?
     private var tiles: [pid_t: AXUIElement] = [:]
-    private var refreshAfter = Date.distantPast
     private var dockPID: pid_t?
     private var enabled: Bool {
         get { !UserDefaults.standard.bool(forKey: "hideDockBadges") }
         set { UserDefaults.standard.set(!newValue, forKey: "hideDockBadges") }
     }
 
+    private var displayLink: CADisplayLink?
+    private weak var display: NSScreen?
+    private var followUntil: CFTimeInterval = 0
+    private var idleCheck: CFTimeInterval = 0
+    private var switcherItems: [pid_t: AXUIElement] = [:]
+    private var switcherList: AXUIElement?
+    private var switcherCount = 0
+    private var dockApplication: AXUIElement?
+
     func start() {
         Task { [weak self] in
             while !Task.isCancelled {
-                guard let delay = self?.update() else { break }
-                try? await Task.sleep(for: .milliseconds(delay))
+                guard let self else { return }
+                self.refreshAccounts()
+                self.syncDisplay()
+                try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+
+    func enable() {
+        enabled = true
+        refreshAccounts()
+        syncDisplay()
     }
 
     func configure() {
-        if !AXIsProcessTrusted() {
-            enabled = true
-            let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-            _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-            return
-        }
         let alert = NSAlert()
-        alert.messageText = "Dock profile badges"
-        alert.informativeText = "Show a profile photo or initial on each ChatGPT icon and the account email on hover."
+        alert.messageText = "Profile badges"
+        alert.informativeText = "Show your profile on ChatGPT icons in the Dock and ⌘Tab, with your email on Dock hover."
         alert.addButton(withTitle: enabled ? "Hide Badges" : "Show Badges")
         alert.addButton(withTitle: "Cancel")
         if alert.runModal() == .alertFirstButtonReturn { enabled.toggle() }
-        refreshAfter = .distantPast
+        refreshAccounts()
+        syncDisplay()
     }
 
-    private func update() -> Int {
-        if Date() >= refreshAfter {
-            refreshAfter = Date().addingTimeInterval(2)
-            refreshAccounts()
-        }
-        guard !badges.isEmpty, let list = dockList else { return 1000 }
+    private func syncDisplay() {
         let mouse = NSEvent.mouseLocation
-        let nearEdge = NSScreen.screens.contains { screen in
-            let frame = screen.frame
-            return frame.contains(mouse) && (mouse.y < frame.minY + 155 ||
-                mouse.x < frame.minX + 155 || mouse.x > frame.maxX - 155)
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+        if badges.isEmpty || screen != display {
+            displayLink?.invalidate()
+            displayLink = nil
+            display = nil
         }
-        if tiles.count != badges.count || NSEvent.pressedMouseButtons != 0 {
-            matchTiles(in: list)
+        guard displayLink == nil, !badges.isEmpty, let screen else { return }
+        let link = screen.displayLink(target: self, selector: #selector(tick(_:)))
+        let hz = Float(max(60, screen.maximumFramesPerSecond))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: hz, preferred: hz)
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+        display = screen
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        guard !badges.isEmpty else { return }
+        if NSEvent.modifierFlags.contains(.command) {
+            updateSwitcher()
+        } else if switcherList != nil {
+            clearSwitcher()
         }
-        let frames = tiles.compactMapValues { Self.frame(of: $0) }
-        guard frames.count == badges.count else {
-            tiles.removeAll()
-            hideAll()
-            return 150
+        guard let list = dockList else { return }
+        let mouse = NSEvent.mouseLocation
+        let now = link.timestamp
+        if let frame = display?.frame, frame.contains(mouse) {
+            if mouse.y < frame.minY + 180 || mouse.x < frame.minX + 180 || mouse.x > frame.maxX - 180 {
+                followUntil = now + 1
+            }
+        } else {
+            syncDisplay()
+            followUntil = now + 1
         }
+        guard now <= followUntil || now >= idleCheck else { return }
+        idleCheck = now + 0.25
+        if tiles.count != badges.count { matchTiles(in: list) }
         for (pid, badge) in badges {
-            guard let frame = frames[pid],
-                  let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) })
-            else {
-                badge.hide()
+            guard let tile = tiles[pid], let frame = Self.frame(of: tile) else {
+                tiles[pid] = nil
+                badge.hideDock()
                 continue
             }
-            badge.place(on: frame, screen: screen.frame, hovered: frame.contains(mouse))
+            // During auto-hide the tile's midpoint leaves the screen before its icon does.
+            guard let screen = NSScreen.screens.first(where: { $0.frame.intersects(frame) }) else {
+                badge.hideDock()
+                continue
+            }
+            badge.place(on: frame, screen: screen.frame,
+                        hovered: switcherList == nil && frame.contains(mouse) && NSEvent.pressedMouseButtons == 0)
         }
-        return nearEdge ? 33 : 250
+    }
+
+    private func updateSwitcher() {
+        guard let dockApplication,
+              let list = Self.children(of: dockApplication).first(where: {
+                  Self.attribute($0, "AXSubrole") as? String == "AXProcessSwitcherList"
+              }) else {
+            if switcherList != nil { clearSwitcher() }
+            return
+        }
+        let buttons = Self.children(of: list)
+        if switcherList != list || switcherCount != buttons.count {
+            clearSwitcher()
+            let indices = buttons.indices.filter { Self.attribute(buttons[$0], "AXTitle") as? String == "ChatGPT" }
+            let mapping = SwitcherOrder.match(order: SwitcherOrder.current(), count: buttons.count,
+                                              indices: indices, accounts: Set(badges.keys))
+            switcherList = list
+            switcherCount = buttons.count
+            switcherItems = mapping.mapValues { buttons[$0] }
+        }
+        for (pid, button) in switcherItems {
+            guard let frame = Self.frame(of: button) else { clearSwitcher(); return }
+            badges[pid]?.showSwitcher(on: frame)
+        }
+    }
+
+    private func clearSwitcher() {
+        switcherList = nil
+        switcherItems.removeAll()
+        badges.values.forEach { $0.hideSwitcher() }
     }
 
     private func refreshAccounts() {
-        guard enabled, AXIsProcessTrusted(), let accounts = try? store.accountRows(),
+        guard enabled, DockAccess.granted, let accounts = try? store.accountRows(),
               let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
         else {
+            clearSwitcher()
             hideAll()
             badges.removeAll()
             tiles.removeAll()
@@ -87,7 +150,9 @@ final class DockBadges {
             dockPID = dock.processIdentifier
             let application = AXUIElementCreateApplication(dock.processIdentifier)
             AXUIElementSetMessagingTimeout(application, 0.15)
-            dockList = Self.children(of: application).first
+            dockApplication = application
+            dockList = Self.children(of: application).first { Self.attribute($0, "AXSubrole") as? String != "AXProcessSwitcherList" }
+            clearSwitcher()
             tiles.removeAll()
         }
         var live: [pid_t: Badge] = [:]
@@ -106,6 +171,7 @@ final class DockBadges {
             badge.hide()
             tiles[pid] = nil
         }
+        if live.keys != badges.keys { clearSwitcher() }
         badges = live
         if let dockList, !badges.isEmpty { matchTiles(in: dockList) }
     }
@@ -155,6 +221,8 @@ private final class Badge {
     let account: AccountRowModel
     let launched: Date
     private let image = OverlayPanel()
+    private let switcher = OverlayPanel()
+    private var switcherSize: CGFloat = 0
     private let tooltip = OverlayPanel()
     private let caption: DockCaption
     private var size: CGFloat = 0
@@ -171,10 +239,7 @@ private final class Badge {
         let diameter = min(48, max(16, (span * 0.405).rounded()))
         if size != diameter {
             size = diameter
-            let avatar = Avatar(account: account, size: diameter - 3)
-                .overlay(Circle().stroke(.white, lineWidth: 2))
-                .padding(1.5)
-            image.contentView = NSHostingView(rootView: avatar)
+            image.contentView = avatar(diameter)
         }
         let offset = span * 0.27
         let center = CGPoint(x: tile.midX + offset, y: tile.midY - offset + 2)
@@ -188,7 +253,32 @@ private final class Badge {
         tooltip.show(at: layout.frame)
     }
 
+    private func avatar(_ diameter: CGFloat) -> NSView {
+        NSHostingView(rootView: Avatar(account: account, size: diameter - 3)
+            .overlay(Circle().stroke(.white, lineWidth: 2))
+            .padding(1.5))
+    }
+
+    func showSwitcher(on tile: CGRect) {
+        let span = min(tile.width, tile.height)
+        let diameter = min(48, max(16, (span * 0.34).rounded()))
+        if switcherSize != diameter {
+            switcherSize = diameter
+            switcher.contentView = avatar(diameter)
+        }
+        switcher.show(at: CGRect(x: tile.midX + span * 0.28 - diameter / 2,
+                                 y: tile.midY - span * 0.28 - diameter / 2,
+                                 width: diameter, height: diameter))
+    }
+
+    func hideSwitcher() { switcher.orderOutIfVisible() }
+
     func hide() {
+        hideDock()
+        hideSwitcher()
+    }
+
+    func hideDock() {
         image.orderOutIfVisible()
         tooltip.orderOutIfVisible()
     }
@@ -208,6 +298,8 @@ private final class OverlayPanel: NSPanel {
         animationBehavior = .none
         isExcludedFromWindowsMenu = true
     }
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     func show(at rect: CGRect) {
         let target = dockOverlayFrame(rect)

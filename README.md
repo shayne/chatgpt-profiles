@@ -6,9 +6,13 @@ A small macOS launcher for opening ChatGPT Desktop under multiple accounts with 
 
 Open an account by clicking its email or photo. **Add account** opens a separate ChatGPT window for sign-in. After signing in, return to the launcher to see the account’s email and photo. The account list scrolls and the Add account row stays visible as you add profiles.
 
-Right-click the ChatGPT Profiles Dock icon to switch accounts by email. For profile photos or initials on the ChatGPT tiles, choose **ChatGPT Profiles → Dock Profile Badges…** and grant Accessibility access. Keep ChatGPT Profiles running. On hover, the launcher covers the native ChatGPT caption with a click-through email bubble. The app name stays unchanged elsewhere in macOS.
+Right-click the ChatGPT Profiles Dock icon to switch accounts by email. The optional first-run guide helps you allow access to the Dock for profile photos or initials in the Dock and ⌘Tab. Choose **Not Now** to use the launcher without badges. Revisit setup from **ChatGPT Profiles → Profile Badges…**. On hover, the launcher covers the native ChatGPT caption with a click-through email bubble. The app name stays unchanged elsewhere in macOS.
+
+Close the picker with the red button or **⌘W** to keep badges running without a Dock or menu bar icon. Open ChatGPT Profiles again from Spotlight to bring back the picker. **⌘Q** quits the launcher and removes the badges.
 
 macOS reports the same app URL for each ChatGPT tile. The launcher initially matches tiles in launch order and tracks them as you rearrange them. If you already rearranged the tiles before starting the launcher, check the account email in ChatGPT. Quit and reopen the affected profiles one at a time to restore the mapping.
+
+The badges follow the Dock’s Accessibility frames on display refreshes during movement. The app switcher exposes a separate list without process IDs. ChatGPT Profiles matches it to the front-to-back application order using private Launch Services functions. It skips ambiguous matches. A macOS update can change these interfaces.
 
 ## Updates
 

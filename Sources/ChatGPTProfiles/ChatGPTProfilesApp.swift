@@ -5,6 +5,8 @@ import SwiftUI
 @main
 struct ChatGPTProfilesApp: App {
     @NSApplicationDelegateAdaptor(DockMenu.self) private var dockMenu
+    @Environment(\.openWindow) private var openWindow
+    @State private var setup = !DockAccess.granted && !UserDefaults.standard.bool(forKey: "skippedDockSetup")
     private let updates: SPUStandardUpdaterController?
 
     init() {
@@ -19,14 +21,31 @@ struct ChatGPTProfilesApp: App {
 
     var body: some Scene {
         Window("ChatGPT Profiles", id: "accounts") {
-            AccountPicker()
+            VStack(spacing: 0) {
+                if setup {
+                    DockSetup { granted in
+                        UserDefaults.standard.set(!granted, forKey: "skippedDockSetup")
+                        if granted { dockMenu.enableBadges() }
+                        setup = false
+                    }
+                } else {
+                    AccountPicker()
+                }
+            }
+            .onAppear {
+                dockMenu.showPicker = { [openWindow] in openWindow(id: "accounts") }
+            }
+            .onDisappear { NSApp.setActivationPolicy(.accessory) }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultPosition(.center)
         .commands {
             CommandGroup(after: .appInfo) {
-                Button("Dock Profile Badges…") { dockMenu.configureBadges() }
+                Button("Profile Badges…") {
+                    if DockAccess.granted { dockMenu.configureBadges() }
+                    else { setup = true }
+                }
                 if let updates {
                     Button("Check for Updates…") { updates.checkForUpdates(nil) }
                 }
@@ -187,6 +206,7 @@ extension ProfileStore {
 private final class DockMenu: NSObject, NSApplicationDelegate {
     private let store = ProfileStore()
     private let badges = DockBadges()
+    var showPicker: (() -> Void)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         badges.start()
@@ -196,8 +216,21 @@ private final class DockMenu: NSObject, NSApplicationDelegate {
         false
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // Badge panels can be visible even when the account picker is closed.
+        guard let showPicker else { return true }
+        sender.setActivationPolicy(.regular)
+        showPicker()
+        sender.activate()
+        return false
+    }
+
     func configureBadges() {
         badges.configure()
+    }
+
+    func enableBadges() {
+        badges.enable()
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
