@@ -10,7 +10,7 @@ mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks" "$bundle/Content
 mkdir -p .build/Profiles.iconset
 swift scripts/render-icon.swift .build/Profiles.iconset
 iconutil -c icns .build/Profiles.iconset -o "$bundle/Contents/Resources/Profiles.icns"
-install -m 755 "$bin_path/CodexProfiles" "$bundle/Contents/MacOS/ChatGPTProfiles"
+install -m 755 "$bin_path/ChatGPTProfiles" "$bundle/Contents/MacOS/ChatGPTProfiles"
 plist="$bundle/Contents/Info.plist"
 install -m 644 App/Info.plist "$plist"
 framework="$bundle/Contents/Frameworks/Sparkle.framework"

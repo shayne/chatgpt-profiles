@@ -2,7 +2,7 @@
 
 A small macOS launcher for opening ChatGPT Desktop under multiple accounts with one local Codex thread history.
 
-[Download ChatGPT Profiles for Apple silicon](https://github.com/shayne/codex-profiles/releases/latest/download/ChatGPTProfiles.zip) and drag the extracted app to Applications. Requires macOS 15 or later and ChatGPT Desktop in Applications.
+[Download ChatGPT Profiles for Apple silicon](https://github.com/shayne/chatgpt-profiles/releases/latest/download/ChatGPTProfiles.zip) and drag the extracted app to Applications. Requires macOS 15 or later and ChatGPT Desktop in Applications.
 
 Open an account by clicking its email or photo. **Add account** opens a separate ChatGPT window for sign-in. After signing in, return to the launcher to see the account’s email and photo. The account list scrolls and the Add account row stays visible as you add profiles.
 
@@ -12,7 +12,7 @@ macOS reports the same app URL for each ChatGPT tile. The launcher initially mat
 
 ## Updates
 
-Each push to `main` runs tests, signs and notarizes the app, publishes a versioned [GitHub release](https://github.com/shayne/codex-profiles/releases), and deploys the [Sparkle feed](https://shayne.github.io/codex-profiles/appcast.xml) to GitHub Pages. Published builds check hourly while running. Choose **ChatGPT Profiles → Check for Updates…** for an immediate check.
+Each push to `main` runs tests, signs and notarizes the app, publishes a versioned [GitHub release](https://github.com/shayne/chatgpt-profiles/releases), and deploys the [Sparkle feed](https://shayne.github.io/chatgpt-profiles/appcast.xml) to GitHub Pages. Published builds check hourly while running. Choose **ChatGPT Profiles → Check for Updates…** for an immediate check.
 
 ## Build
 

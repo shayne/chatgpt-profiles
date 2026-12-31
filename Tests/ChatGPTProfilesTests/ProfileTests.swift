@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import CodexProfiles
+@testable import ChatGPTProfiles
 
 @Test func sharedLaunchSeparatesSignInAndReadsTheCanonicalThreadStore() throws {
     let fixture = try ProfileFixture()
@@ -62,7 +62,7 @@ private struct ProfileFixture {
     let store: ProfileStore
 
     init() throws {
-        root = files.temporaryDirectory.appending(path: "codex-profiles-\(UUID())")
+        root = files.temporaryDirectory.appending(path: "chatgpt-profiles-\(UUID())")
         let app = root.appending(path: "Test's ChatGPT.app")
         let backend = app.appending(path: "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
         let shared = root.appending(path: ".codex")

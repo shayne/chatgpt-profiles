@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import CodexProfiles
+@testable import ChatGPTProfiles
 
 @Test func hoveringOverFractionalDockPositionsKeepsThePanelSizeStable() {
     let size = CGSize(width: 199, height: 28)

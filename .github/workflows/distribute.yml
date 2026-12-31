@@ -68,9 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Keep existing direct download links working after the rename.
-          cp dist/ChatGPTProfiles.zip dist/CodexProfiles.zip
-          gh release create "v$VERSION" dist/ChatGPTProfiles.zip dist/CodexProfiles.zip --target "$GITHUB_SHA" \
+          gh release create "v$VERSION" dist/ChatGPTProfiles.zip --target "$GITHUB_SHA" \
             --title "ChatGPT Profiles $VERSION" --latest \
             --notes "Signed and notarized for Apple silicon on macOS 15 or later. Build $BUILD from $GITHUB_SHA."
           curl --retry 5 --retry-all-errors -fsSL \
@@ -88,7 +86,7 @@ jobs:
         if: steps.version.outputs.current == 'true'
         run: |
           for attempt in {1..20}; do
-            if curl -fsSL "https://shayne.github.io/codex-profiles/appcast.xml?build=$BUILD" -o "$RUNNER_TEMP/feed.xml" &&
+            if curl -fsSL "https://shayne.github.io/chatgpt-profiles/appcast.xml?build=$BUILD" -o "$RUNNER_TEMP/feed.xml" &&
                 cmp -s site/appcast.xml "$RUNNER_TEMP/feed.xml"; then
               exit 0
             fi

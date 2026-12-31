@@ -11,7 +11,7 @@
     <key>CFBundleExecutable</key>
     <string>ChatGPTProfiles</string>
     <key>CFBundleIdentifier</key>
-    <string>com.shayne.codex-profiles</string>
+    <string>com.shayne.chatgpt-profiles</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
@@ -27,7 +27,7 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>SUFeedURL</key>
-    <string>https://shayne.github.io/codex-profiles/appcast.xml</string>
+    <string>https://shayne.github.io/chatgpt-profiles/appcast.xml</string>
     <key>SUUpdateCheckInterval</key>
     <integer>3600</integer>
     <key>SUEnableAutomaticChecks</key>
