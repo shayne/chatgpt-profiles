@@ -23,7 +23,9 @@ ChatGPT handles sign-in and remote access. Each profile has its own installation
 
 ### Releasing a thread
 
-Press ⇧⌘R in the picker to list open threads by account. Profiles already running when you update need a one-time relaunch through ChatGPT Profiles.
+Click **Retry** in the destination account. For manual release, press ⇧⌘R in the picker. After updating, relaunch each running ChatGPT instance once through ChatGPT Profiles.
+
+Desktop sends the same `thread/resume` request for Retry and reopen. [RetryHandoff](Sources/ProfileBridge/RetryHandoff.swift) waits for a second writer conflict on the same thread with the same owner within five minutes. Reopening a blocked thread during that window can also transfer it. If the owner releases it, the destination replays the request once with its original ID.
 
 The picker matches open writer locks to ChatGPT processes and reads titles from SQLite in read-only mode. [ProfileBridge](Sources/ProfileBridge/main.swift) forwards the local app server’s standard input and output. Its private socket accepts a thread UUID. The helper checks for an idle thread with `thread/read`, then sends `thread/unsubscribe` on the owning connection. The launcher sets `thread_unload_delay_secs=1` for these servers and waits for the writer to disappear before reporting success. It never deletes a lock file.
 
@@ -37,7 +39,7 @@ swift test
 open ".build/ChatGPT Profiles.app"
 ```
 
-Run `python3 scripts/test-handoff.py` after building to exercise a transfer between two isolated app servers with a local mock model.
+Run `python3 scripts/test-handoff.py` after building to test transfers across three isolated app servers with a local mock model.
 
 ## Maintenance notes
 

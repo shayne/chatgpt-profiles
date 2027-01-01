@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ThreadPicker: View {
-    let accounts: [AccountRowModel]
+    @State private var needsRelaunch: [String] = []
     @Environment(\.dismiss) private var dismiss
     @State private var rows: [HeldThread] = []
     @State private var search = ""
@@ -37,10 +37,11 @@ struct ThreadPicker: View {
                 Text("“\(released.title)” is free to open.").lineLimit(2)
                 Text("Switch to the other account and click Retry.").foregroundStyle(.secondary)
             } else {
-                Text("Switch away from the thread in the original account first. Both apps can stay open.")
+                Text("You can also click Retry in the other account. Only idle threads can move.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 TextField("Search threads, projects or accounts", text: $search)
                     .textFieldStyle(.roundedBorder)
+                    .focusEffectDisabled()
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(visible) { thread in
@@ -57,7 +58,7 @@ struct ThreadPicker: View {
                                 } else {
                                     Button("Release") { Task { await release(thread) } }
                                         .controlSize(.small)
-                                        .disabled(pending != nil || !thread.canRelease)
+                                        .disabled(loading || pending != nil || !thread.canRelease)
                                 }
                             }.padding(.vertical, 9)
                             Divider()
@@ -67,13 +68,18 @@ struct ThreadPicker: View {
                 .frame(height: 230)
                 .overlay {
                     if loading { ProgressView().controlSize(.small) }
-                    else if visible.isEmpty {
-                        Text(rows.isEmpty ? "No open threads found" : "No matching threads").foregroundStyle(.secondary)
+                    else if visible.isEmpty && error == nil {
+                        Text(search.isEmpty ? "No open threads found" : "No matching threads").foregroundStyle(.secondary)
                     }
                 }
-                if visible.contains(where: { !$0.canRelease }) {
-                    Text("For dimmed threads, quit the owning ChatGPT app once when it’s idle and reopen it from ChatGPT Profiles.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if !needsRelaunch.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Relaunch ChatGPT once for these accounts").fontWeight(.medium)
+                        Text(needsRelaunch.joined(separator: "\n"))
+                        Text("When work finishes, quit each ChatGPT instance with ⌘Q and reopen it from ChatGPT Profiles.")
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let error {
@@ -88,6 +94,9 @@ struct ThreadPicker: View {
         .frame(width: 450)
         .interactiveDismissDisabled(pending != nil)
         .task { await refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !loading && pending == nil && released == nil { Task { await refresh() } }
+        }
     }
 
     private func refresh() async {
@@ -95,11 +104,13 @@ struct ThreadPicker: View {
         defer { loading = false }
         error = nil
         var labels: [pid_t: String] = [:]
-        for account in accounts {
-            if let pid = account.profile.desktopPID { labels[pid] = account.label }
-        }
         do {
-            rows = try await Task.detached { [labels] in try ThreadRelease().list(accounts: labels) }.value
+            for account in try ProfileStore().accountRows() {
+                if let pid = account.profile.desktopPID { labels[pid] = account.label }
+            }
+            let inventory = try await Task.detached { [labels] in try ThreadRelease().list(accounts: labels) }.value
+            rows = inventory.rows
+            needsRelaunch = inventory.needsRelaunch
         } catch {
             rows = []
             self.error = error.localizedDescription

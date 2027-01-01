@@ -31,33 +31,8 @@ enum ReleaseError: LocalizedError {
 struct ThreadRelease: Sendable {
     var home = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex")
 
-    // Lock files outlive their owners. Match open descriptors to a running ChatGPT
-    // process instead of relying on file existence or modifying the locks.
     private func writers() throws -> [UUID: pid_t] {
-        let folder = home.appending(path: "thread-writer-locks")
-        guard FileManager.default.fileExists(atPath: folder.path) else { return [:] }
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/sbin/lsof")
-        process.arguments = ["-nP", "-Fpn", "+d", folder.path]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let data = try pipe.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        // lsof also returns 1 for directories containing closed lock files.
-        guard process.terminationStatus == 0 || process.terminationStatus == 1
-        else { throw ReleaseError.inventory }
-        var pid: pid_t?
-        var owners = [UUID: pid_t]()
-        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
-            if line.first == "p" { pid = pid_t(line.dropFirst()) }
-            if let pid, line.first == "n", let file = line.split(separator: "/").last,
-               file.hasSuffix(".lock"), let id = UUID(uuidString: String(file.dropLast(5))) {
-                owners[id] = pid
-            }
-        }
-        return owners
+        try WriterLocks(home: home).owners()
     }
 
     private func account(for server: pid_t, accounts: [pid_t: String]) -> String? {
@@ -72,9 +47,14 @@ struct ThreadRelease: Sendable {
         return nil
     }
 
-    func list(accounts: [pid_t: String]) throws -> [HeldThread] {
+    func list(accounts: [pid_t: String]) throws -> (rows: [HeldThread], needsRelaunch: [String]) {
+        let servers = try WriterLocks(home: home).servers()
+        let ready = Set(servers.compactMap { pid in
+            ReleaseChannel(server: pid).available ? account(for: pid, accounts: accounts) : nil
+        })
+        let missing = Set(accounts.values).subtracting(ready).sorted()
         let owners = try writers()
-        if owners.isEmpty { return [] }
+        if owners.isEmpty { return ([], missing) }
         var db: OpaquePointer?
         defer { sqlite3_close(db) }
         guard sqlite3_open_v2(home.appending(path: "state_5.sqlite").path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK
@@ -103,7 +83,7 @@ struct ThreadRelease: Sendable {
             default: throw ReleaseError.inventory
             }
         }
-        return rows.sorted { $0.updated > $1.updated }
+        return (rows.sorted { $0.updated > $1.updated }, missing)
     }
 
     func release(_ thread: HeldThread) async throws {

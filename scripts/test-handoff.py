@@ -39,8 +39,9 @@ class Client:
             if "id" in msg:
                 self.replies.put(msg)
 
-    def call(self, method, **params):
-        request_id = str(uuid.uuid4())
+    def call(self, method, request_id=None, **params):
+        if request_id is None:
+            request_id = str(uuid.uuid4())
         data = dict(id=request_id, method=method, params=params)
         self.process.stdin.write(json.dumps(data).encode() + b"\n")
         self.process.stdin.flush()
@@ -69,7 +70,8 @@ class Client:
 
 
 def check(root, endpoint):
-    for name in ("a", "b"):
+    profiles = ("a", "b", "c")
+    for name in profiles:
         home = root / name
         home.mkdir()
         (home / "config.toml").write_text(
@@ -78,20 +80,35 @@ def check(root, endpoint):
         )
     for name in ("sessions", "thread-writer-locks"):
         (root / "a" / name).mkdir()
-        (root / "b" / name).symlink_to(root / "a" / name)
+        for profile in profiles[1:]:
+            (root / profile / name).symlink_to(root / "a" / name)
 
     with contextlib.ExitStack() as stack:
-        a, b = [stack.enter_context(contextlib.closing(Client(root, root / i))) for i in ("a", "b")]
+        a, b, c = [stack.enter_context(contextlib.closing(Client(root, root / i))) for i in profiles]
         a.initialize()
         b.initialize()
+        c.initialize()
         idle, busy = [a.call("thread/start", cwd=str(root))["result"]["thread"]["id"] for _ in range(2)]
         a.call("thread/inject_items", threadId=idle, items=[
             dict(type="message", role="user", content=[dict(type="input_text", text="handoff fixture")])
         ])["result"]
         turn = a.call("turn/start", threadId=busy, input=[dict(type="text", text="hold")])["result"]["turn"]
         try:
+            assert "active writer" in c.call("thread/resume", threadId=idle)["error"]["message"]
             assert "active writer" in b.call("thread/resume", threadId=idle)["error"]["message"]
+            assert "active writer" in b.call("thread/resume", threadId=busy)["error"]["message"]
+            assert "active writer" in b.call("thread/resume", threadId=busy)["error"]["message"]
             assert a.release(busy) == b"\x01"
+            assert idle in a.call("thread/loaded/list")["result"]["data"]
+            # One Retry transfers only the idle thread. Both integer and string IDs are valid.
+            assert b.call("thread/resume", request_id=42, threadId=idle)["result"]["thread"]["id"] == idle
+            assert idle not in a.call("thread/loaded/list")["result"]["data"]
+            # C's conflict was with A. Its next attempt must leave the new owner B alone.
+            assert "active writer" in c.call("thread/resume", threadId=idle)["error"]["message"]
+            assert idle in b.call("thread/loaded/list")["result"]["data"]
+            assert "active writer" in a.call("thread/resume", threadId=idle)["error"]["message"]
+            assert a.call("thread/resume", threadId=idle)["result"]["thread"]["id"] == idle
+            # Manual release still works as a fallback.
             assert a.release(idle) == b"\x00"
             deadline = time.monotonic() + 8
             while idle in a.call("thread/loaded/list")["result"]["data"]:
@@ -109,7 +126,7 @@ if __name__ == "__main__":
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             check(Path(directory).resolve(), f"http://127.0.0.1:{server.server_port}")
-            print("Idle thread resumed in B while A kept its active turn.")
+            print("Retry, busy protection, ownership change and manual release passed.")
         finally:
             server.done.set()
             server.shutdown()

@@ -2,12 +2,13 @@ import Darwin
 import Foundation
 import ReleaseChannel
 
-// Preserve desktop JSON lines byte-for-byte. Only decode replies to our two private
-// requests, identified by a fresh per-process prefix. No transcripts are logged.
+// Preserve desktop JSON lines byte-for-byte. Private replies are identified by
+// a fresh per-process prefix. No transcripts are logged.
 final class Bridge: @unchecked Sendable {
     let input = Pipe()
     let output = Pipe()
     private let writer = NSLock()
+    private let desktopWriter = NSLock()
     private let response = NSCondition()
     private let prefix = "profiles-\(UUID().uuidString)-"
     private let marker: Data
@@ -19,7 +20,11 @@ final class Bridge: @unchecked Sendable {
         writer.withLock { try? input.fileHandleForWriting.write(contentsOf: line) }
     }
 
-    func deliver(_ line: Data) {
+    private func sendToDesktop(_ line: Data) {
+        desktopWriter.withLock { try? FileHandle.standardOutput.write(contentsOf: line) }
+    }
+
+    func deliver(_ line: Data, handoff: RetryHandoff) {
         if line.range(of: marker) != nil,
            let json = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
            let id = json["id"] as? String, id.hasPrefix(prefix), json["method"] == nil {
@@ -35,7 +40,11 @@ final class Bridge: @unchecked Sendable {
             }
             return
         }
-        try? FileHandle.standardOutput.write(contentsOf: line)
+        let deferred = handoff.handle(line) { [self] retry in
+            if let retry { forward(retry) }
+            else { sendToDesktop(line) }
+        }
+        if !deferred { sendToDesktop(line) }
     }
 
     // The control socket serves one request at a time. Never hold the response
@@ -93,12 +102,18 @@ child.standardOutput = bridge.output
 try child.run()
 signal(SIGPIPE, SIG_IGN)
 let channel = ReleaseChannel(server: child.processIdentifier)
+let home = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(filePath: $0) }
+    ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex")
+let handoff = RetryHandoff(home: home, server: child.processIdentifier)
 DispatchQueue.global().async { channel.serve(bridge.release) }
 DispatchQueue.global().async {
-    relay(STDIN_FILENO, bridge.forward)
+    relay(STDIN_FILENO) { line in
+        handoff.observe(line)
+        bridge.forward(line)
+    }
     try? bridge.input.fileHandleForWriting.close()
 }
-relay(bridge.output.fileHandleForReading.fileDescriptor, bridge.deliver)
+relay(bridge.output.fileHandleForReading.fileDescriptor) { bridge.deliver($0, handoff: handoff) }
 child.waitUntilExit()
 channel.remove()
 exit(child.terminationStatus)

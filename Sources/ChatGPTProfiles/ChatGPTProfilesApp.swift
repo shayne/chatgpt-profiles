@@ -108,7 +108,7 @@ private struct AccountPicker: View {
         .containerBackground(.ultraThinMaterial, for: .window)
         .disabled(opening)
         .sheet(isPresented: $showingThreads) {
-            ThreadPicker(accounts: accounts)
+            ThreadPicker()
         }
         .onAppear { refreshAccounts() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
