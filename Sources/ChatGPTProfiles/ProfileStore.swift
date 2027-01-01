@@ -89,11 +89,11 @@ struct ProfileStore {
         if !profile.isDefault {
             try prepareSharedProfile(profile)
             environment["CODEX_SQLITE_HOME"] = sharedHome.path
-            // Scope the credential shim to local CLI launches. Forcing every
-            // transport to use the CLI duplicates the remote-control server.
-            environment["CODEX_CLI_PATH"] = try prepareBackend().path
             environment["CODEX_ELECTRON_PRIMARY_RUNTIME_UPDATE_MODE"] = "manual"
         }
+        // Only wrap the local CLI. Forcing the cloud transport onto the CLI
+        // duplicates the remote-control server.
+        environment["CODEX_CLI_PATH"] = try prepareBackend(for: profile).path
         return Launch(
             application: application,
             arguments: ["--user-data-dir=\(profile.desktop.path)"],
@@ -147,16 +147,31 @@ struct ProfileStore {
         try files.createSymbolicLink(at: link, withDestinationURL: target)
     }
 
-    private func prepareBackend() throws -> URL {
+    private func prepareBackend(for profile: Profile) throws -> URL {
+        try createPrivateDirectory(launcherHome)
+        let helper = Bundle.main.bundleURL.appending(path: "Contents/MacOS/ProfileBridge")
+        func quote(_ url: URL) -> String {
+            "'" + url.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
         // Desktop may reload credentials from a login shell before spawning Codex.
-        // Clear them at the final exec boundary so the desktop sign-in owns authentication.
-        let backendPath = backend.path.replacingOccurrences(of: "'", with: "'\\''")
+        // Only managed profiles clear them. Keep other CLI invocations untouched.
+        let credentials = profile.isDefault ? "" : "unset OPENAI_API_KEY CODEX_API_KEY CODEX_ACCESS_TOKEN"
         let contents = Data("""
         #!/bin/sh
-        exec /usr/bin/env -u OPENAI_API_KEY -u CODEX_API_KEY -u CODEX_ACCESS_TOKEN '\(backendPath)' "$@"
+        \(credentials)
+        if [ -x \(quote(helper)) ]; then
+          previous=''
+          for arg do
+            if [ "$previous" = app-server ] && [ "$arg" = --analytics-default-enabled ]; then
+              exec \(quote(helper)) \(quote(backend)) "$@"
+            fi
+            previous=$arg
+          done
+        fi
+        exec \(quote(backend)) "$@"
 
         """.utf8)
-        let shim = launcherHome.appending(path: "codex")
+        let shim = launcherHome.appending(path: profile.isDefault ? "codex-default" : "codex")
         if (try? Data(contentsOf: shim)) != contents {
             try contents.write(to: shim, options: .atomic)
         }

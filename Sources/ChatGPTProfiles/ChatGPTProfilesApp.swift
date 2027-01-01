@@ -60,6 +60,7 @@ private struct AccountPicker: View {
     @State private var opening = false
     @State private var errorMessage = ""
     @State private var showsError = false
+    @State private var showingThreads = false
 
     var body: some View {
         VStack(spacing: 15) {
@@ -83,7 +84,21 @@ private struct AccountPicker: View {
                     .frame(height: min(220, CGFloat(accounts.count) * 51 + 8))
                     Divider().padding(.horizontal, 14)
                 }
-                addAccountRow.padding(4)
+                HStack(spacing: 4) {
+                    addAccountRow
+                    if accounts.count > 1 {
+                        Button { showingThreads = true } label: {
+                            Image(systemName: "lock.open")
+                                .frame(width: 32, height: 32)
+                        }
+                        .buttonStyle(.borderless)
+                        .focusEffectDisabled()
+                        .help("Release a thread for another account")
+                        .accessibilityLabel("Release thread")
+                        .keyboardShortcut("r", modifiers: [.command, .shift])
+                        .padding(.trailing, 8)
+                    }
+                }.padding(4)
             }
         }
         .padding(.horizontal, 17)
@@ -92,6 +107,9 @@ private struct AccountPicker: View {
         .frame(width: 386)
         .containerBackground(.ultraThinMaterial, for: .window)
         .disabled(opening)
+        .sheet(isPresented: $showingThreads) {
+            ThreadPicker(accounts: accounts)
+        }
         .onAppear { refreshAccounts() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAccounts()

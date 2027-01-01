@@ -21,6 +21,12 @@ Run multiple ChatGPT accounts on one Mac and share local Codex threads between t
 
 ChatGPT handles sign-in and remote access. Each profile has its own installation ID. The launcher reads the email and photo URL from local sign-in metadata and loads the photo over HTTPS.
 
+### Releasing a thread
+
+Press ⇧⌘R in the picker to list open threads by account. Profiles already running when you update need a one-time relaunch through ChatGPT Profiles.
+
+The picker matches open writer locks to ChatGPT processes and reads titles from SQLite in read-only mode. [ProfileBridge](Sources/ProfileBridge/main.swift) forwards the local app server’s standard input and output. Its private socket accepts a thread UUID. The helper checks for an idle thread with `thread/read`, then sends `thread/unsubscribe` on the owning connection. The launcher sets `thread_unload_delay_secs=1` for these servers and waits for the writer to disappear before reporting success. It never deletes a lock file.
+
 ## Build
 
 Use Swift 6 on macOS 15 or later. Install ChatGPT at `/Applications/ChatGPT.app` and open Codex once to initialize its local store.
@@ -30,6 +36,8 @@ swift test
 ./scripts/build-app
 open ".build/ChatGPT Profiles.app"
 ```
+
+Run `python3 scripts/test-handoff.py` after building to exercise a transfer between two isolated app servers with a local mock model.
 
 ## Maintenance notes
 

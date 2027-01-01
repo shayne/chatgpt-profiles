@@ -8,9 +8,11 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.2"),
     ],
     targets: [
+        .target(name: "ReleaseChannel"),
+        .executableTarget(name: "ProfileBridge", dependencies: ["ReleaseChannel"]),
         .executableTarget(
             name: "ChatGPTProfiles",
-            dependencies: [.product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["ReleaseChannel", .product(name: "Sparkle", package: "Sparkle")],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .testTarget(name: "ChatGPTProfilesTests", dependencies: ["ChatGPTProfiles"]),
