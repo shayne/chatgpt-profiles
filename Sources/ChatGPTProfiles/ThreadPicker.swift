@@ -35,9 +35,9 @@ struct ThreadPicker: View {
             }
             if let released {
                 Text("“\(released.title)” is free to open.").lineLimit(2)
-                Text("Switch to the other account and click Retry.").foregroundStyle(.secondary)
+                Text("Open it in the other account, or click Retry if it’s already open.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("You can also click Retry in the other account. Only idle threads can move.")
+                Text("On this Mac, just open an idle thread in the other account. To pick it up remotely, release it here first.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 TextField("Search threads, projects or accounts", text: $search)
                     .textFieldStyle(.roundedBorder)
@@ -105,8 +105,9 @@ struct ThreadPicker: View {
         error = nil
         var labels: [pid_t: String] = [:]
         do {
-            for account in try ProfileStore().accountRows() {
-                if let pid = account.profile.desktopPID { labels[pid] = account.label }
+            let store = ProfileStore()
+            for account in try store.accountRows() {
+                if let app = store.runningApplication(for: account.profile) { labels[app.processIdentifier] = account.label }
             }
             let inventory = try await Task.detached { [labels] in try ThreadRelease().list(accounts: labels) }.value
             rows = inventory.rows

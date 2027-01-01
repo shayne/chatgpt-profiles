@@ -23,7 +23,7 @@ enum ReleaseError: LocalizedError {
         case .reopen: "When your work is finished, quit this account’s ChatGPT app once and reopen it from ChatGPT Profiles to enable releases."
         case .busy: "This thread is still running. Wait for it to finish, then try again."
         case .failed: "ChatGPT couldn’t release this thread. Check the original account and try again."
-        case .stillHeld: "The thread is still open. Switch away from it in the original account and close any remote views, then try again."
+        case .stillHeld: "Another window may still have this thread open. Close it on any connected devices, then try opening it in the other account."
         }
     }
 }
@@ -93,7 +93,7 @@ struct ThreadRelease: Sendable {
         case .busy: throw ReleaseError.busy
         case .unavailable: throw ReleaseError.reopen
         case .failed: throw ReleaseError.failed
-        case .requested: break
+        case .requested, .notSubscribed: break
         }
         for delay in [400, 700, 800, 1000, 1500] {
             try await Task.sleep(for: .milliseconds(delay))

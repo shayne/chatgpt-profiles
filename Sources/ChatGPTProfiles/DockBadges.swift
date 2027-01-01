@@ -161,9 +161,8 @@ final class DockBadges: NSObject {
         }
         var live: [pid_t: Badge] = [:]
         for account in accounts {
-            guard let pid = account.profile.desktopPID,
-                  let app = NSRunningApplication(processIdentifier: pid),
-                  app.bundleURL?.standardizedFileURL.path == store.application.path else { continue }
+            guard let app = store.runningApplication(for: account.profile) else { continue }
+            let pid = app.processIdentifier
             if let current = badges[pid], current.account == account {
                 live[pid] = current
             } else {

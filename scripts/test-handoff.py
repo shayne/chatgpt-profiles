@@ -41,7 +41,7 @@ class Client:
 
     def call(self, method, request_id=None, **params):
         if request_id is None:
-            request_id = str(uuid.uuid4())
+            request_id = f"{method}:{uuid.uuid4()}"
         data = dict(id=request_id, method=method, params=params)
         self.process.stdin.write(json.dumps(data).encode() + b"\n")
         self.process.stdin.flush()
@@ -94,20 +94,22 @@ def check(root, endpoint):
         ])["result"]
         turn = a.call("turn/start", threadId=busy, input=[dict(type="text", text="hold")])["result"]["turn"]
         try:
-            assert "active writer" in c.call("thread/resume", threadId=idle)["error"]["message"]
-            assert "active writer" in b.call("thread/resume", threadId=idle)["error"]["message"]
+            # Background refreshes must never take a thread, even when repeated.
+            for request_id in ("__slingshot_backend_notification_thread_resume__1",
+                               "__slingshot_backend_notification_thread_resume__2", 42):
+                assert "active writer" in c.call("thread/resume", request_id=request_id,
+                                                 threadId=idle)["error"]["message"]
             assert "active writer" in b.call("thread/resume", threadId=busy)["error"]["message"]
             assert "active writer" in b.call("thread/resume", threadId=busy)["error"]["message"]
             assert a.release(busy) == b"\x01"
             assert idle in a.call("thread/loaded/list")["result"]["data"]
-            # One Retry transfers only the idle thread. Both integer and string IDs are valid.
-            assert b.call("thread/resume", request_id=42, threadId=idle)["result"]["thread"]["id"] == idle
+            # The first foreground open transfers only the idle thread.
+            assert b.call("thread/resume", threadId=idle)["result"]["thread"]["id"] == idle
             assert idle not in a.call("thread/loaded/list")["result"]["data"]
-            # C's conflict was with A. Its next attempt must leave the new owner B alone.
-            assert "active writer" in c.call("thread/resume", threadId=idle)["error"]["message"]
-            assert idle in b.call("thread/loaded/list")["result"]["data"]
-            assert "active writer" in a.call("thread/resume", threadId=idle)["error"]["message"]
+            assert c.call("thread/resume", threadId=idle)["result"]["thread"]["id"] == idle
+            assert idle not in b.call("thread/loaded/list")["result"]["data"]
             assert a.call("thread/resume", threadId=idle)["result"]["thread"]["id"] == idle
+            assert idle not in c.call("thread/loaded/list")["result"]["data"]
             # Manual release still works as a fallback.
             assert a.release(idle) == b"\x00"
             deadline = time.monotonic() + 8
@@ -126,7 +128,7 @@ if __name__ == "__main__":
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             check(Path(directory).resolve(), f"http://127.0.0.1:{server.server_port}")
-            print("Retry, busy protection, ownership change and manual release passed.")
+            print("First-open handoff, background refresh, busy protection and manual release passed.")
         finally:
             server.done.set()
             server.shutdown()

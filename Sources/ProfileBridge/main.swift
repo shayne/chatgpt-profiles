@@ -24,7 +24,7 @@ final class Bridge: @unchecked Sendable {
         desktopWriter.withLock { try? FileHandle.standardOutput.write(contentsOf: line) }
     }
 
-    func deliver(_ line: Data, handoff: RetryHandoff) {
+    func deliver(_ line: Data, handoff: FirstOpenHandoff) {
         if line.range(of: marker) != nil,
            let json = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
            let id = json["id"] as? String, id.hasPrefix(prefix), json["method"] == nil {
@@ -68,7 +68,11 @@ final class Bridge: @unchecked Sendable {
         case "active": return .busy
         case "idle":
             // Unsubscribing never interrupts a turn, even if one started during the check.
-            return call("thread/unsubscribe", thread) == "unsubscribed" ? .requested : .failed
+            switch call("thread/unsubscribe", thread) {
+            case "unsubscribed": return .requested
+            case "notSubscribed": return .notSubscribed
+            default: return .failed
+            }
         default: return .failed
         }
     }
@@ -104,7 +108,7 @@ signal(SIGPIPE, SIG_IGN)
 let channel = ReleaseChannel(server: child.processIdentifier)
 let home = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(filePath: $0) }
     ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".codex")
-let handoff = RetryHandoff(home: home, server: child.processIdentifier)
+let handoff = FirstOpenHandoff(home: home, server: child.processIdentifier)
 DispatchQueue.global().async { channel.serve(bridge.release) }
 DispatchQueue.global().async {
     relay(STDIN_FILENO) { line in

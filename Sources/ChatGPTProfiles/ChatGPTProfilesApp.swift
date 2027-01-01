@@ -57,6 +57,7 @@ struct ChatGPTProfilesApp: App {
 private struct AccountPicker: View {
     private let store = ProfileStore()
     @State private var accounts: [AccountRowModel] = []
+    @State private var running: Set<Profile.ID> = []
     @State private var opening = false
     @State private var errorMessage = ""
     @State private var showsError = false
@@ -86,17 +87,22 @@ private struct AccountPicker: View {
                 }
                 HStack(spacing: 4) {
                     addAccountRow
-                    if accounts.count > 1 {
+                        .frame(width: running.isEmpty ? nil : 151)
+                    if !running.isEmpty {
+                        Divider().frame(height: 20)
                         Button { showingThreads = true } label: {
-                            Image(systemName: "lock.open")
-                                .frame(width: 32, height: 32)
+                            PickerRow(title: "Release thread…", opensAccount: false) {
+                                Image(systemName: "lock.open")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(Color.accentColor)
+                                    .frame(width: 32, height: 32)
+                                    .background(Color.accentColor.opacity(0.10), in: .circle)
+                            }
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(PickerButtonStyle())
                         .focusEffectDisabled()
-                        .help("Release a thread for another account")
-                        .accessibilityLabel("Release thread")
+                        .help("Search open threads across all accounts (⇧⌘R)")
                         .keyboardShortcut("r", modifiers: [.command, .shift])
-                        .padding(.trailing, 8)
                     }
                 }.padding(4)
             }
@@ -113,6 +119,12 @@ private struct AccountPicker: View {
         .onAppear { refreshAccounts() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAccounts()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+            refreshRunning()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            refreshRunning()
         }
         .alert("Couldn’t open ChatGPT", isPresented: $showsError) {
             Button("OK", role: .cancel) {}
@@ -131,7 +143,7 @@ private struct AccountPicker: View {
         }
         .buttonStyle(PickerButtonStyle())
         .focusEffectDisabled()
-        .help("Open ChatGPT as \(account.label)")
+        .help(running.contains(account.id) ? "Bring \(account.label) to the front" : "Open ChatGPT as \(account.label)")
     }
 
     private var addAccountRow: some View {
@@ -154,9 +166,14 @@ private struct AccountPicker: View {
     private func refreshAccounts() {
         do {
             accounts = try store.accountRows()
+            refreshRunning()
         } catch {
             show(error)
         }
+    }
+
+    private func refreshRunning() {
+        running = Set(accounts.compactMap { store.runningApplication(for: $0.profile) == nil ? nil : $0.id })
     }
 
     private func addAccount() async {
@@ -210,7 +227,20 @@ extension ProfileStore {
         }
     }
 
+    func runningApplication(for profile: Profile) -> NSRunningApplication? {
+        guard let pid = profile.desktopPID,
+              let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
+              app.bundleURL?.standardizedFileURL.path == application.path else { return nil }
+        return app
+    }
+
     func open(_ profile: Profile) async throws {
+        if let app = runningApplication(for: profile) {
+            if app.isHidden { app.unhide() }
+            NSApp.yieldActivation(to: app)
+            app.activate(options: [.activateAllWindows])
+            return
+        }
         let launch = try prepareLaunch(for: profile)
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
@@ -283,7 +313,7 @@ private struct PickerRow<Leading: View>: View {
     @ViewBuilder var leading: Leading
 
     var body: some View {
-        HStack(spacing: 11) {
+        HStack(spacing: opensAccount ? 11 : 8) {
             leading.accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 13, weight: .medium))
@@ -297,7 +327,8 @@ private struct PickerRow<Leading: View>: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, opensAccount ? 10 : 4)
         .frame(height: 50)
         .contentShape(.rect)
     }

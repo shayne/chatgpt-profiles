@@ -23,9 +23,13 @@ ChatGPT handles sign-in and remote access. Each profile has its own installation
 
 ### Releasing a thread
 
-Click **Retry** in the destination account. For manual release, press ⇧⌘R in the picker. After updating, relaunch each running ChatGPT instance once through ChatGPT Profiles.
+On the same Mac, open the thread in the other profile. Idle threads move on the first open. If a turn is running, let it finish and click **Retry**.
 
-Desktop sends the same `thread/resume` request for Retry and reopen. [RetryHandoff](Sources/ProfileBridge/RetryHandoff.swift) waits for a second writer conflict on the same thread with the same owner within five minutes. Reopening a blocked thread during that window can also transfer it. If the owner releases it, the destination replays the request once with its original ID.
+After updating Profiles, let active work finish and reopen each running ChatGPT instance once through the picker to load the new helper.
+
+Remote opens go directly to ChatGPT on the host Mac. To switch accounts remotely, close the original remote view, then choose **Release thread…** (⇧⌘R) on the host if the thread is still held. Search by title, project or account and click **Release**. Open the thread from the other account on your remote device. A remote view that stays subscribed can keep the lock.
+
+[FirstOpenHandoff](Sources/ProfileBridge/FirstOpenHandoff.swift) tracks desktop `thread/resume` requests with the `thread/resume:` ID prefix. It ignores background notification IDs. On a writer conflict, it checks that the same profile still owns the thread, requests a release and replays the original request once after the lock clears.
 
 The picker matches open writer locks to ChatGPT processes and reads titles from SQLite in read-only mode. [ProfileBridge](Sources/ProfileBridge/main.swift) forwards the local app server’s standard input and output. Its private socket accepts a thread UUID. The helper checks for an idle thread with `thread/read`, then sends `thread/unsubscribe` on the owning connection. The launcher sets `thread_unload_delay_secs=1` for these servers and waits for the writer to disappear before reporting success. It never deletes a lock file.
 
@@ -39,7 +43,7 @@ swift test
 open ".build/ChatGPT Profiles.app"
 ```
 
-Run `python3 scripts/test-handoff.py` after building to test transfers across three isolated app servers with a local mock model.
+Run `python3 scripts/test-handoff.py` after building to test transfers across three isolated app servers with a local mock model. The optional developer test `uv run scripts/test-remote-handoff.py` exercises ChatGPT’s remote transport against a loopback fixture.
 
 ## Maintenance notes
 

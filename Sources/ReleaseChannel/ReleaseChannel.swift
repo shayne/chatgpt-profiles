@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 
 public enum ReleaseResult: UInt8, Sendable {
-    case requested, busy, unavailable, failed
+    case requested, busy, unavailable, failed, notSubscribed
 }
 
 /// Only a UUID and one result byte cross this socket. Never expose the server's RPC interface.
