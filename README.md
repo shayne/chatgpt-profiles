@@ -21,9 +21,15 @@ Run multiple ChatGPT accounts on one Mac and share local Codex threads between t
 
 ChatGPT handles sign-in and remote access. Each profile has its own installation ID. The launcher reads the email and photo URL from local sign-in metadata and loads the photo over HTTPS.
 
+### Local plugins
+
+When creating a profile, [LocalPlugins](Sources/ChatGPTProfiles/LocalPlugins.swift) asks ChatGPT’s bundled Codex CLI which local plugins are enabled in the default profile (`~/.codex`). It installs those plugins from the marketplaces on disk, including the document tools and any private marketplace checkouts. Git marketplaces use their local checkout as the source. ChatGPT sets up its own built-in tools.
+
+This runs once. You can change or remove plugins independently afterward. Each account needs its own app connections and hook approvals.
+
 ### Switching accounts
 
-ChatGPT checks the identity of the processes that start its native app tools. The launcher uses a shell script that replaces itself with ChatGPT’s own Codex executable. This keeps the original parent process intact. New profiles have separate plugin settings and hook approvals.
+ChatGPT checks the identity of the processes that start its native app tools. The launcher uses a shell script that replaces itself with ChatGPT’s own Codex executable. This keeps the original parent process intact.
 
 Versions 0.14–0.16 used ProfileBridge for thread handoff. It interfered with native tools such as `fork_thread` and `send_message_to_thread`. After updating, let work finish, then quit and reopen each affected ChatGPT instance through Profiles. Updating the picker alone leaves existing processes running.
 

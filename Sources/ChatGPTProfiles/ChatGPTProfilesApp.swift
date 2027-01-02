@@ -218,7 +218,17 @@ extension ProfileStore {
             app.activate(options: [.activateAllWindows])
             return
         }
-        let launch = try prepareLaunch(for: profile)
+        let launch = try await Task.detached(priority: .userInitiated) { [self, profile] in
+            try self.prepareLaunch(for: profile)
+        }.value
+        if !launch.pluginFailures.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "Some local plugins couldn’t be installed"
+            alert.informativeText = launch.pluginFailures.joined(separator: ", ")
+                + "\n\nYou can install them from Plugins after signing in."
+            alert.addButton(withTitle: "Continue")
+            alert.runModal()
+        }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         configuration.arguments = launch.arguments

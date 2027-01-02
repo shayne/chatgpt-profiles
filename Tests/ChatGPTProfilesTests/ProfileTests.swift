@@ -42,6 +42,66 @@ import Testing
     }
 }
 
+@Test func newProfileInstallsOnlyEnabledLocalPluginsOnce() throws {
+    let fixture = try ProfileFixture()
+    defer { fixture.cleanUp() }
+    let store = fixture.store
+    try fixture.replaceBackend(with: #"""
+    #!/bin/sh
+    set -eu
+    test "$CODEX_SQLITE_HOME" = "$CODEX_HOME"
+    test -z "${OPENAI_API_KEY-}" || exit 1
+    if [ "$CODEX_HOME" = "$HOME/.codex" ]; then
+        case "$*" in
+            "plugin marketplace list --json")
+                echo '{"marketplaces":[
+                    {"name":"workspace","root":"/Local Plugins","marketplaceSource":{"sourceType":"git"}},
+                    {"name":"openai-primary-runtime","root":"/Runtime","marketplaceSource":{"sourceType":"local"}},
+                    {"name":"openai-bundled","root":"/Bundled","marketplaceSource":{"sourceType":"local"}},
+                    {"name":"openai-curated-remote","root":"/Apps","marketplaceSource":{"sourceType":"local"}},
+                    {"name":"cloud","root":"/Cache","marketplaceSource":{"sourceType":"remote"}}
+                ]}' ;;
+            "plugin list --marketplace workspace --json")
+                echo '{"installed":[
+                    {"pluginId":"reports@workspace","marketplaceName":"workspace","enabled":true,"source":{"source":"local"}},
+                    {"pluginId":"disabled@workspace","marketplaceName":"workspace","enabled":false,"source":{"source":"local"}},
+                    {"pluginId":"app@workspace","marketplaceName":"workspace","enabled":true,"source":{"source":"remote"}}
+                ]}' ;;
+            "plugin list --marketplace openai-primary-runtime --json")
+                echo '{"installed":[{"pluginId":"pdf@openai-primary-runtime","marketplaceName":"openai-primary-runtime","enabled":true,"source":{"source":"local"}}]}' ;;
+            *) exit 1 ;;
+        esac
+    else
+        case "$2" in
+            marketplace) echo "$4" >> "$CODEX_HOME/setup" ;;
+            add) echo "$5" >> "$CODEX_HOME/setup" ;;
+            *) exit 1 ;;
+        esac
+    fi
+    """#)
+    let profile = try store.profileForSignIn()
+    let launch = try store.prepareLaunch(for: profile)
+    #expect(launch.pluginFailures.isEmpty)
+    let record = profile.core.appending(path: "setup")
+    let installed = try String(contentsOf: record, encoding: .utf8)
+    #expect(installed.split(separator: "\n") == ["/Local Plugins", "reports@workspace", "/Runtime", "pdf@openai-primary-runtime"])
+    try fixture.files.removeItem(at: record)
+    _ = try store.prepareLaunch(for: profile)
+    #expect(!fixture.files.fileExists(atPath: record.path))
+    #expect(!fixture.files.fileExists(atPath: profile.core.appending(path: "auth.json").path))
+}
+
+@Test func pluginFailureStillPreparesLaunch() throws {
+    let fixture = try ProfileFixture()
+    defer { fixture.cleanUp() }
+    try fixture.replaceBackend(with: "#!/bin/sh\nexit 1\n")
+    let profile = try fixture.store.profileForSignIn()
+    let launch = try fixture.store.prepareLaunch(for: profile)
+    #expect(!launch.pluginFailures.isEmpty)
+    #expect(launch.environment["CODEX_HOME"] == profile.core.path)
+    #expect(try fixture.store.prepareLaunch(for: fixture.store.defaultProfile).pluginFailures.isEmpty)
+}
+
 @Test func nativeServerKeepsDesktopParentAndProfileCredentials() throws {
     let fixture = try ProfileFixture()
     defer { fixture.cleanUp() }
@@ -105,6 +165,11 @@ private struct ProfileFixture {
         """.utf8).write(to: backend)
         try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backend.path)
         store = ProfileStore(home: root, application: app)
+    }
+
+    func replaceBackend(with script: String) throws {
+        let cli = store.application.appending(path: "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
+        try Data(script.utf8).write(to: cli)
     }
 
     func cleanUp() {

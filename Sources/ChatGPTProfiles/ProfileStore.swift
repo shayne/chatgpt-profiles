@@ -21,12 +21,13 @@ struct Launch: Equatable {
     let application: URL
     let arguments: [String]
     let environment: [String: String]
+    let pluginFailures: [String]
 }
 
-struct ProfileStore {
+struct ProfileStore: Sendable {
     let home: URL
     let application: URL
-    private let files = FileManager.default
+    private var files: FileManager { .default }
 
     init(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -86,10 +87,14 @@ struct ProfileStore {
             "CODEX_HOME": profile.core.path,
             "CODEX_ELECTRON_USER_DATA_PATH": profile.desktop.path,
         ]
+        var pluginFailures: [String] = []
         if !profile.isDefault {
+            let isNew = !files.fileExists(atPath: profile.core.path)
             try prepareSharedProfile(profile)
+            if isNew {
+                pluginFailures = LocalPlugins(backend: backend, source: sharedHome, destination: profile.core).install()
+            }
             environment["CODEX_SQLITE_HOME"] = sharedHome.path
-            environment["CODEX_ELECTRON_PRIMARY_RUNTIME_UPDATE_MODE"] = "manual"
         }
         // Only wrap the local CLI. Forcing the cloud transport onto the CLI
         // duplicates the remote-control server.
@@ -97,7 +102,8 @@ struct ProfileStore {
         return Launch(
             application: application,
             arguments: ["--user-data-dir=\(profile.desktop.path)"],
-            environment: environment
+            environment: environment,
+            pluginFailures: pluginFailures
         )
     }
 
