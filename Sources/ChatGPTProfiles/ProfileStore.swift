@@ -149,25 +149,16 @@ struct ProfileStore {
 
     private func prepareBackend(for profile: Profile) throws -> URL {
         try createPrivateDirectory(launcherHome)
-        let helper = Bundle.main.bundleURL.appending(path: "Contents/MacOS/ProfileBridge")
         func quote(_ url: URL) -> String {
             "'" + url.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         }
-        // Desktop may reload credentials from a login shell before spawning Codex.
-        // Only managed profiles clear them. Keep other CLI invocations untouched.
+        // Desktop may reload credentials from a login shell. Clear them for
+        // managed profiles, then exec in place. ChatGPT verifies native app
+        // tools against the signed process ancestry of its bundled Codex.
         let credentials = profile.isDefault ? "" : "unset OPENAI_API_KEY CODEX_API_KEY CODEX_ACCESS_TOKEN"
         let contents = Data("""
         #!/bin/sh
         \(credentials)
-        if [ -x \(quote(helper)) ]; then
-          previous=''
-          for arg do
-            if [ "$previous" = app-server ] && [ "$arg" = --analytics-default-enabled ]; then
-              exec \(quote(helper)) \(quote(backend)) "$@"
-            fi
-            previous=$arg
-          done
-        fi
         exec \(quote(backend)) "$@"
 
         """.utf8)

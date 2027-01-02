@@ -11,8 +11,6 @@ mkdir -p .build/Profiles.iconset
 swift scripts/render-icon.swift .build/Profiles.iconset
 iconutil -c icns .build/Profiles.iconset -o "$bundle/Contents/Resources/Profiles.icns"
 install -m 755 "$bin_path/ChatGPTProfiles" "$bundle/Contents/MacOS/ChatGPTProfiles"
-bridge="$bundle/Contents/MacOS/ProfileBridge"
-install -m 755 "$bin_path/ProfileBridge" "$bridge"
 plist="$bundle/Contents/Info.plist"
 install -m 644 App/Info.plist "$plist"
 framework="$bundle/Contents/Frameworks/Sparkle.framework"
@@ -30,7 +28,6 @@ helpers="$framework/Versions/B"
 for component in "$helpers"/XPCServices/*.xpc "$helpers/Autoupdate" "$helpers/Updater.app" "$framework"; do
     codesign "${sign[@]}" --preserve-metadata=entitlements "$component"
 done
-codesign "${sign[@]}" "$bridge"
 codesign "${sign[@]}" "$bundle"
 codesign --verify --deep --strict "$bundle"
 printf '%s\n' "$bundle"

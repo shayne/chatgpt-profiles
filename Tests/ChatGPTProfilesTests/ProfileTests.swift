@@ -40,16 +40,31 @@ import Testing
         #expect(item.environment["CODEX_APP_SERVER_FORCE_CLI"] == nil)
         #expect((item.environment["CODEX_SQLITE_HOME"] ?? item.environment["CODEX_HOME"]) == shared.path)
     }
+}
 
-    let process = Process()
-    process.executableURL = URL(filePath: try #require(launch.environment["CODEX_CLI_PATH"]))
-    process.environment = [
-        "OPENAI_API_KEY": "test", "CODEX_API_KEY": "test", "CODEX_ACCESS_TOKEN": "test",
-    ]
-    process.arguments = ["argument with spaces"]
-    try process.run()
-    process.waitUntilExit()
-    #expect(process.terminationStatus == 0)
+@Test func nativeServerKeepsDesktopParentAndProfileCredentials() throws {
+    let fixture = try ProfileFixture()
+    defer { fixture.cleanUp() }
+    let store = fixture.store
+    let managed = try store.profileForSignIn()
+    for profile in [store.defaultProfile, managed] {
+        let launch = try store.prepareLaunch(for: profile)
+        let path = try #require(launch.environment["CODEX_CLI_PATH"])
+        // A prior helper may still be installed during an upgrade. Never invoke it.
+        let script = try String(contentsOfFile: path, encoding: .utf8)
+        #expect(!script.contains("ProfileBridge"))
+        let process = Process()
+        process.executableURL = URL(filePath: path)
+        process.environment = [
+            "OPENAI_API_KEY": "test", "CODEX_API_KEY": "test", "CODEX_ACCESS_TOKEN": "test",
+            "EXPECTED_PARENT": String(ProcessInfo.processInfo.processIdentifier),
+            "EXPECTED_CREDENTIALS": profile.isDefault ? "xxx" : "",
+        ]
+        process.arguments = ["-c", "argument with spaces", "app-server", "--analytics-default-enabled"]
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+    }
 }
 
 @Test func displaysOnlyTheAccountIdentityFromLocalSignInMetadata() throws {
@@ -82,8 +97,10 @@ private struct ProfileFixture {
         try files.createDirectory(at: backend.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("""
         #!/bin/sh
-        test -z "${OPENAI_API_KEY+x}${CODEX_API_KEY+x}${CODEX_ACCESS_TOKEN+x}" &&
-            test "$1" = 'argument with spaces'
+        test "$PPID" = "$EXPECTED_PARENT" &&
+            test "${OPENAI_API_KEY+x}${CODEX_API_KEY+x}${CODEX_ACCESS_TOKEN+x}" = "$EXPECTED_CREDENTIALS" &&
+            test "$#" = 4 && test "$1" = '-c' && test "$2" = 'argument with spaces' &&
+            test "$3" = 'app-server' && test "$4" = '--analytics-default-enabled'
 
         """.utf8).write(to: backend)
         try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backend.path)

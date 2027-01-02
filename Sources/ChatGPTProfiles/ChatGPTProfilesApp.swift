@@ -61,7 +61,6 @@ private struct AccountPicker: View {
     @State private var opening = false
     @State private var errorMessage = ""
     @State private var showsError = false
-    @State private var showingThreads = false
 
     var body: some View {
         VStack(spacing: 15) {
@@ -85,26 +84,7 @@ private struct AccountPicker: View {
                     .frame(height: min(220, CGFloat(accounts.count) * 51 + 8))
                     Divider().padding(.horizontal, 14)
                 }
-                HStack(spacing: 4) {
-                    addAccountRow
-                        .frame(width: running.isEmpty ? nil : 151)
-                    if !running.isEmpty {
-                        Divider().frame(height: 20)
-                        Button { showingThreads = true } label: {
-                            PickerRow(title: "Release thread…", opensAccount: false) {
-                                Image(systemName: "lock.open")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(Color.accentColor)
-                                    .frame(width: 32, height: 32)
-                                    .background(Color.accentColor.opacity(0.10), in: .circle)
-                            }
-                        }
-                        .buttonStyle(PickerButtonStyle())
-                        .focusEffectDisabled()
-                        .help("Search open threads across all accounts (⇧⌘R)")
-                        .keyboardShortcut("r", modifiers: [.command, .shift])
-                    }
-                }.padding(4)
+                addAccountRow.padding(4)
             }
         }
         .padding(.horizontal, 17)
@@ -113,9 +93,6 @@ private struct AccountPicker: View {
         .frame(width: 386)
         .containerBackground(.ultraThinMaterial, for: .window)
         .disabled(opening)
-        .sheet(isPresented: $showingThreads) {
-            ThreadPicker()
-        }
         .onAppear { refreshAccounts() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAccounts()
